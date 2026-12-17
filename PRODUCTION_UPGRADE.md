@@ -119,7 +119,7 @@
 
 - [x] Report branch/start commit, implementation, bug evidence, tests, visual inspection, security/performance and database changes. No screenshot artifact was saved.
 - [x] List environment variable names only, missing approved assets/services, setup, backup/restore and rollback.
-- [x] Document Netlify/Render deployment steps without deploying; clearly state incomplete or unverified work.
+- [x] Add Vercel API entry point, serverless Mongo connection reuse, upload payload guard, and Netlify/Vercel cutover and rollback documentation; do not deploy without platform access and verified environment settings.
 
 ## Baseline Findings
 
@@ -138,5 +138,5 @@
 
 - `feature/production-upgrade` was created from clean `main` at `5e04df8485c32c2af1056bc883a283f3e3d21c04`; no live service or existing database was changed.
 - Baseline and current production builds pass. Tests created and removed only `voice_of_light_test_<pid>_<time>` and a unique local test-upload directory; existing `voice_of_light` was not opened or changed. Current test suite: 7/7.
-- Additional work completed after the first checkpoint: private admin/member library, approved public music endpoint/page, public join page and expanded consent-based application intake, private audition playback for leaders, member dashboard profile refresh, Netlify SPA routing, production configuration gates, and production payment-simulation shutdown.
-- Still incomplete/blocking release: durable Cloudinary/SMTP configuration and deployed verification; real payment gateway/webhook; verified choir photography/recordings/history/leadership/location/schedule/social assets; community, calendar/RSVP, invitations, moderation, setlists/practice mode, request inbox/newsletter, comprehensive CMS, and full desktop/tablet/mobile plus ID-export matrix.
+- Additional work completed after the first checkpoint: private admin/member library, approved public music endpoint/page, public join page and expanded consent-based application intake, private audition playback for leaders, member dashboard profile refresh, Netlify SPA routing, production configuration gates, production payment-simulation shutdown, and a Vercel-compatible Express API entry with cached MongoDB connections and a conservative 4 MB upload/download cap.
+- Still incomplete/blocking release: Vercel project creation, environment configuration, deployed verification and Netlify API URL cutover; durable Cloudinary/SMTP verification; real payment gateway/webhook; verified choir photography/recordings/history/leadership/location/schedule/social assets; community, calendar/RSVP, invitations, moderation, setlists/practice mode, request inbox/newsletter, comprehensive CMS, and full desktop/tablet/mobile plus ID-export matrix. Keep Render available until Vercel is verified.

@@ -4,6 +4,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
+import { connectDB } from "./config/db.js";
 import { env } from "./config/env.js";
 import { apiLimiter } from "./middleware/rateLimiter.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
@@ -35,6 +36,10 @@ app.use("/api/public", (_req, res, next) => {
 if (env.nodeEnv !== "test") {
   app.use(morgan("dev"));
 }
+
+app.use((_req, _res, next) => {
+  connectDB().then(() => next()).catch(next);
+});
 
 app.get("/api/health", (_req, res) => {
   res.json({

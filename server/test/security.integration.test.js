@@ -168,6 +168,15 @@ after(async () => {
   await fs.rm(uploadRoot, { recursive: true, force: true });
 });
 
+test("Vercel entry exports the Express app and reuses its active database connection", async () => {
+  const [{ default: vercelApp }, { connectDB }] = await Promise.all([
+    import("../src/index.js"),
+    import("../src/config/db.js")
+  ]);
+  assert.equal(vercelApp, app);
+  assert.equal(await connectDB(), mongoose.connection);
+});
+
 test("public event, announcement and gallery endpoints hide private and draft content", async () => {
   const publicEvent = await Event.create({
     title: "Public Synthetic Event",

@@ -1,6 +1,6 @@
 # Voice of Light Chorale
 
-Full-stack choir portal and public website. The public site is built with React, Vite, and Tailwind; the API uses Express, Mongoose, and MongoDB. Netlify is the intended client host and Render the intended server host.
+Full-stack choir portal and public website. The public site is built with React, Vite, and Tailwind; the API uses Express, Mongoose, and MongoDB. The intended hosting split is Netlify for the client and Vercel for the API. Keep the existing Render API available until the Vercel deployment and production workflows are verified.
 
 ## Capabilities
 
@@ -45,19 +45,31 @@ Integration tests require local MongoDB. They create a uniquely named `voice_of_
 
 ## Deployment Configuration
 
-Netlify build command: `npm run build`
-Netlify publish directory: `client/dist`
-Netlify environment: `VITE_API_URL=https://<render-service>.onrender.com/api`
+### Netlify Client
 
-Render uses the root directory and `npm start` (or `npm run start --workspace server`). Configure these server variables in Render, not in Git:
+- Build command: `npm run build`.
+- Publish directory: `client/dist`.
+- Environment: `VITE_API_URL=https://<vercel-api-project>.vercel.app/api`.
+- `client/public/_redirects` preserves React Router URLs.
 
-- `NODE_ENV=production`, `PORT` (provided by Render), `MONGO_URI`, `JWT_SECRET` (unique random value, at least 32 characters), `CLIENT_URL`, `PUBLIC_APP_URL`, `CORS_ORIGINS`.
+### Vercel API
+
+- Create a separate Vercel project from this repository with Root Directory `server`; this repository is an npm-workspaces monorepo.
+- The Express entry point is `server/src/index.js`. Vercel auto-detects the default-exported Express app; `server/vercel.json` sets a 60-second function limit.
+- Set `HOSTING_PROVIDER=vercel` in the Vercel API project so runtime validation enforces Vercel's payload limit.
+- Configure the API variables below in the Vercel project. Do not put server secrets in Netlify or Git.
+- Set `CLIENT_URL` and `PUBLIC_APP_URL` to the HTTPS Netlify/custom-domain origin. Set `CORS_ORIGINS` to the exact HTTPS client origins. Add preview origins only when intentionally testing a Vercel preview.
+- After deploying the Vercel API, set Netlify `VITE_API_URL` to the Vercel API URL plus `/api`, then rebuild the client.
+
+Configure these server variables in Vercel, not in Git:
+
+- `NODE_ENV=production`, `HOSTING_PROVIDER=vercel`, `MONGO_URI`, `JWT_SECRET` (unique random value, at least 32 characters), `CLIENT_URL`, `PUBLIC_APP_URL`, `CORS_ORIGINS`.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` for durable private uploads.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and optionally `SMTP_FROM` for password-reset email.
-- `MAX_FILE_SIZE_MB` (1 to 20), `MONTHLY_DUE`, and the verified `ORGANIZATION_*` details used by public pages.
+- `MAX_FILE_SIZE_MB` (1 to 4 on Vercel; 1 to 20 on local/Render), `MONTHLY_DUE`, and the verified `ORGANIZATION_*` details used by public pages.
 - Payment-provider variables are not sufficient by themselves: gateway checkout and signed webhook verification still need implementation before online payments are enabled.
 
-Production startup fails closed when the required database, HTTPS, SMTP, durable-media, or JWT configuration is missing. Do not enable simulated payments in production. Configure CORS only for the deployed Netlify origin(s). `client/public/_redirects` preserves React Router URLs on Netlify.
+Production startup fails closed when the required database, HTTPS, SMTP, durable-media, or JWT configuration is missing. Do not enable simulated payments in production. API requests establish or reuse a cached MongoDB connection; uploads must use Cloudinary because function filesystems are not durable. The API proxies private files through the function, so Vercel uploads/downloads are capped at 4 MB to stay below its default 4.5 MB request/response payload limit; larger files need direct-to-Cloudinary transfers. Configure CORS only for the deployed Netlify origin(s).
 
 ## Data Safety and Rollback
 
@@ -65,9 +77,9 @@ No live database or upload migration has been run by this work. The Mongoose sch
 
 Before any approved production migration or release:
 
-1. Record the exact database, MongoDB cluster, Render service, Netlify site, and Cloudinary account being targeted. Confirm each target with an authenticated read-only check first.
+1. Record the exact database, MongoDB cluster, Render service, Vercel API project, Netlify site, and Cloudinary account being targeted. Confirm each target with an authenticated read-only check first.
 2. Take a dated MongoDB backup outside this repository using the provider's snapshot/export facility or `mongodump --archive --gzip`. Keep the archive encrypted and access-controlled; never commit it or put credentials in a command history.
 3. Back up uploaded files or confirm the Cloudinary account's recovery/export procedure. Test database restoration to a separately named staging database and media retrieval with a staging account before changing production.
-4. For rollback, redeploy the prior Render release and Netlify artifact. Restore the pre-release database snapshot only if a data migration requires it, and restore media from its provider backup. Avoid overwriting newer production data without a separately approved recovery plan.
+4. For rollback, keep Render running during the Vercel cutover. Restore Netlify's previous `VITE_API_URL` and redeploy its prior artifact to route traffic back to Render. Keep the database and Cloudinary configuration unchanged; restore the pre-release database snapshot only if a data migration requires it. Avoid overwriting newer production data without a separately approved recovery plan.
 
-No push, merge, or deployment is performed from this branch.
+The Vercel adapter is included on the feature branch, but no Vercel project configuration, environment variables, live data, or production deployment has been changed.

@@ -15,6 +15,8 @@ const csv = (value, fallback = []) =>
         .filter(Boolean)
     : fallback;
 
+const isVercel = process.env.HOSTING_PROVIDER === "vercel" || process.env.VERCEL === "1";
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: toNumber(process.env.PORT, 5000),
@@ -32,7 +34,7 @@ export const env = {
     "http://localhost:3000",
     "http://127.0.0.1:3000"
   ]),
-  maxFileSizeMb: toNumber(process.env.MAX_FILE_SIZE_MB, 5),
+  maxFileSizeMb: toNumber(process.env.MAX_FILE_SIZE_MB, isVercel ? 4 : 5),
   uploadDir: process.env.UPLOAD_DIR || "uploads",
   organizationName: process.env.ORGANIZATION_NAME || "Voice of Light Chorale",
   churchName: process.env.CHURCH_NAME || "Voice of Light Church",
@@ -60,6 +62,10 @@ export const env = {
 };
 
 export const validateEnv = () => {
+  if (isVercel && env.maxFileSizeMb > 4) {
+    throw new Error("MAX_FILE_SIZE_MB must not exceed 4 on Vercel because function request and response payloads are limited to 4.5 MB");
+  }
+
   if (env.nodeEnv === "production") {
     const missing = [];
     if (!process.env.MONGO_URI) missing.push("MONGO_URI");
