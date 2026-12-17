@@ -6,7 +6,9 @@ import { User } from "../models/User.js";
 import { ApiError } from "../utils/ApiError.js";
 import { parseBoolean } from "../utils/formatters.js";
 import { signToken } from "../utils/tokens.js";
-import { storeProfilePicture } from "./uploadService.js";
+import { storeFile, storeProfilePicture } from "./uploadService.js";
+import { serializeAuthMember } from "./memberSerializer.js";
+import { deleteStoredFile } from "./mediaStorageService.js";
 
 export const serializeUser = (user) => ({
   id: user._id,
@@ -16,18 +18,15 @@ export const serializeUser = (user) => ({
   status: user.status,
   userId: user._id,
   memberId: user.member?._id,
-  member: user.member || null,
+  member: serializeAuthMember(user.member),
   fullName: user.member?.fullName,
-  phone: user.member?.phone,
-  gender: user.member?.gender,
   voicePart: user.member?.voicePart,
   choirPost: user.member?.choirPost,
   choirId: user.member?.choirId,
   createdAt: user.member?.createdAt || user.createdAt
 });
 
-const buildMemberPayload = async (body, file, userId) => {
-  const profilePicture = await storeProfilePicture(file);
+const buildMemberPayload = (body, profilePicture, auditionRecording, userId) => {
   const fullName = body.fullName || [body.firstName, body.lastName].filter(Boolean).join(" ");
 
   return {
@@ -47,6 +46,12 @@ const buildMemberPayload = async (body, file, userId) => {
     previousChoirExperience: body.previousChoirExperience,
     voicePart: body.voicePart,
     instrument: body.instrument,
+    applicationDetails: {
+      motivation: body.motivation,
+      availability: body.availability,
+      consentConfirmedAt: new Date(),
+      auditionRecording
+    },
     baptized: parseBoolean(body.baptized),
     confirmed: parseBoolean(body.confirmed),
     dateJoinedChurch: body.dateJoinedChurch || undefined,
@@ -55,7 +60,10 @@ const buildMemberPayload = async (body, file, userId) => {
   };
 };
 
-export const registerMember = async ({ body, file }) => {
+export const registerMember = async ({ body, file, auditionFile }) => {
+  if (!String(body.motivation || "").trim() || !String(body.availability || "").trim() || !parseBoolean(body.applicationConsent)) {
+    throw new ApiError(400, "Motivation, availability, and application consent are required");
+  }
   const existing = await User.findOne({ email: body.email.toLowerCase() });
   if (existing) throw new ApiError(409, "An account already exists for this email address");
 
@@ -67,8 +75,12 @@ export const registerMember = async ({ body, file }) => {
     status: MEMBER_STATUSES.PENDING
   });
 
+  let profilePicture;
+  let auditionRecording;
   try {
-    const member = await Member.create(await buildMemberPayload(body, file, user._id));
+    profilePicture = await storeProfilePicture(file);
+    if (auditionFile) auditionRecording = await storeFile(auditionFile, "auditions", { privateAsset: true });
+    const member = await Member.create(buildMemberPayload(body, profilePicture, auditionRecording, user._id));
     user.member = member._id;
     await user.save();
 
@@ -77,13 +89,19 @@ export const registerMember = async ({ body, file }) => {
       member
     };
   } catch (error) {
-    await User.findByIdAndDelete(user._id);
+    await Promise.allSettled([
+      User.findByIdAndDelete(user._id),
+      deleteStoredFile(profilePicture),
+      deleteStoredFile(auditionRecording)
+    ]);
     throw error;
   }
 };
 
 export const loginUser = async ({ email, password }) => {
-  const user = await User.findOne({ email: email.toLowerCase() }).select("+passwordHash").populate("member");
+  const user = await User.findOne({ email: email.toLowerCase() })
+    .select("+passwordHash +tokenVersion")
+    .populate("member");
   if (!user) throw new ApiError(401, "Invalid email or password");
 
   const matches = await user.comparePassword(password);
@@ -103,13 +121,14 @@ export const loginUser = async ({ email, password }) => {
 };
 
 export const changeUserPassword = async (userId, currentPassword, nextPassword) => {
-  const user = await User.findById(userId).select("+passwordHash");
+  const user = await User.findById(userId).select("+passwordHash +tokenVersion");
   if (!user) throw new ApiError(404, "User not found");
 
   const matches = await user.comparePassword(currentPassword);
   if (!matches) throw new ApiError(401, "Current password is incorrect");
 
   user.passwordHash = await bcrypt.hash(nextPassword, env.bcryptRounds);
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 };
 

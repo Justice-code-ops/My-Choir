@@ -8,6 +8,7 @@ import adminRoutes from "./adminRoutes.js";
 import publicRoutes from "./publicRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
 import idCardRoutes from "./idCardRoutes.js";
+import contentRoutes from "./contentRoutes.js";
 
 const router = Router();
 
@@ -37,5 +38,6 @@ router.use("/id-card", idCardRoutes);
 
 // Public endpoints
 router.use("/public", publicRoutes);
+router.use("/content", contentRoutes);
 
 export default router;

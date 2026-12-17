@@ -1,17 +1,19 @@
 import { Router } from "express";
 import * as publicController from "../controllers/publicController.js";
-import { body } from "express-validator";
+import { body, param } from "express-validator";
 import { validate } from "../middleware/validate.js";
+import { contactLimiter } from "../middleware/rateLimiter.js";
 
 const router = Router();
 
 // Events
 router.get("/events", publicController.getEvents);
 router.get("/events/upcoming", publicController.getUpcomingEvents);
-router.get("/events/:id", publicController.getEventById);
+router.get("/events/:id", [param("id").isMongoId()], validate, publicController.getEventById);
 
 // Gallery
 router.get("/gallery", publicController.getGallery);
+router.get("/music", publicController.getMusic);
 
 // Blog
 router.get("/blog", publicController.getBlog);
@@ -26,6 +28,7 @@ router.get("/executives", publicController.getExecutives);
 // Contact
 router.post(
   "/contact",
+  contactLimiter,
   [
     body("name").trim().notEmpty(),
     body("email").isEmail(),

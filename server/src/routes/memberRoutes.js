@@ -9,11 +9,15 @@ const router = Router();
 router.use(authenticate);
 
 // Member's own profile
+router.get("/profile/photo", memberController.getProfilePhoto);
 router.get("/profile", memberController.getProfile);
 router.put("/profile", uploadProfilePicture.single("profilePicture"), memberController.updateMember);
 
 // Search members
 router.get("/search/query", memberController.searchMembers);
+
+// Private photo proxy; authorization is checked for every request.
+router.get("/:id/photo", memberController.getMemberPhoto);
 
 // List members (admin only)
 router.get("/", authorize(["admin", "super-admin"]), memberController.listMembers);

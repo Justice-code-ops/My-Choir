@@ -8,6 +8,8 @@ import { getPagination } from "../utils/pagination.js";
 import { getDueMonths, calculateBalance } from "../services/paymentService.js";
 import { recordAudit } from "../services/auditService.js";
 import { storeProfilePicture } from "../services/uploadService.js";
+import { sendPrivateProfilePhoto } from "../services/privatePhotoService.js";
+import { serializeMember } from "../services/memberSerializer.js";
 import { parseBoolean } from "../utils/formatters.js";
 
 const canManageMembers = (user) => ["admin", "super-admin"].includes(user.role);
@@ -19,14 +21,14 @@ const assertCanAccessMember = (req, member) => {
 };
 
 export const getProfile = asyncHandler(async (req, res) => {
-  const member = await Member.findOne({ user: req.user._id }).populate("user");
+  const member = await Member.findOne({ user: req.user._id }).populate("user", "email role status");
   if (!member) {
     throw new ApiError(404, "Member profile not found");
   }
 
   res.json({
     success: true,
-    data: member
+    data: serializeMember(member)
   });
 });
 
@@ -38,7 +40,7 @@ export const getMemberById = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: member
+    data: serializeMember(member)
   });
 });
 
@@ -64,7 +66,7 @@ export const listMembers = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: members,
+    data: members.map(serializeMember),
     pagination: {
       page,
       limit,
@@ -75,23 +77,58 @@ export const listMembers = asyncHandler(async (req, res) => {
 });
 
 export const searchMembers = asyncHandler(async (req, res) => {
-  const { q, limit = 10 } = req.query;
+  const { q } = req.query;
 
-  if (!q || q.length < 2) {
+  if (typeof q !== "string" || q.trim().length < 2 || q.trim().length > 80) {
     throw new ApiError(400, "Search query must be at least 2 characters");
   }
 
-  const members = await Member.find(
-    { $text: { $search: q } },
-    { score: { $meta: "textScore" } }
-  )
-    .sort({ score: { $meta: "textScore" } })
-    .limit(parseInt(limit));
+  const escapedQuery = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const members = await Member.find({
+    status: "approved",
+    showInDirectory: true,
+    $or: [
+      { fullName: { $regex: escapedQuery, $options: "i" } },
+      { voicePart: { $regex: escapedQuery, $options: "i" } },
+      { choirPost: { $regex: escapedQuery, $options: "i" } }
+    ]
+  })
+    .select("fullName voicePart choirPost showProfilePhotoInDirectory profilePicture.publicId")
+    .sort({ fullName: 1 })
+    .limit(Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 10, 1), 50));
 
   res.json({
     success: true,
-    data: members
+    data: members.map((member) => ({
+      _id: member._id,
+      fullName: member.fullName,
+      voicePart: member.voicePart,
+      choirPost: member.choirPost || "Choir Member",
+      profilePicture: member.showProfilePhotoInDirectory && member.profilePicture?.publicId
+        ? { url: `/members/${member._id}/photo?v=${new Date(member.updatedAt || 0).getTime()}` }
+        : null
+    }))
   });
+});
+
+export const getProfilePhoto = asyncHandler(async (req, res) => {
+  const member = await Member.findOne({ user: req.user._id });
+  if (!member) throw new ApiError(404, "Member profile not found");
+  await sendPrivateProfilePhoto(member, res);
+});
+
+export const getMemberPhoto = asyncHandler(async (req, res) => {
+  const member = await Member.findById(req.params.id);
+  if (!member) throw new ApiError(404, "Member not found");
+
+  const canAccess = canManageMembers(req.user) || req.user._id.toString() === member.user.toString();
+  const directoryAccess = req.user.status === "approved"
+    && member.status === "approved"
+    && member.showInDirectory
+    && member.showProfilePhotoInDirectory;
+  if (!canAccess && !directoryAccess) throw new ApiError(403, "You do not have permission to access this photo");
+
+  await sendPrivateProfilePhoto(member, res);
 });
 
 export const updateMember = asyncHandler(async (req, res) => {
@@ -119,7 +156,9 @@ export const updateMember = asyncHandler(async (req, res) => {
     "baptized",
     "confirmed",
     "emergencyNotes",
-    "dateJoinedChurch"
+    "dateJoinedChurch",
+    "showInDirectory",
+    "showProfilePhotoInDirectory"
   ];
   const adminOnlyFields = ["choirPost"];
   const editableFields = canManageMembers(req.user)
@@ -150,7 +189,7 @@ export const updateMember = asyncHandler(async (req, res) => {
       return;
     }
 
-    if (["baptized", "confirmed"].includes(key)) {
+    if (["baptized", "confirmed", "showInDirectory", "showProfilePhotoInDirectory"].includes(key)) {
       member[key] = parseBoolean(req.body[key]);
       return;
     }
@@ -162,6 +201,8 @@ export const updateMember = asyncHandler(async (req, res) => {
 
     member[key] = typeof req.body[key] === "string" ? req.body[key].trim() : req.body[key];
   });
+
+  if (!member.showInDirectory) member.showProfilePhotoInDirectory = false;
 
   if (req.file) {
     member.profilePicture = await storeProfilePicture(req.file);
@@ -180,7 +221,7 @@ export const updateMember = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "Member updated successfully",
-    data: member
+    data: serializeMember(member)
   });
 });
 

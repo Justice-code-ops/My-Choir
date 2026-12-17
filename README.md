@@ -1,77 +1,73 @@
-# Voice of Light Choir Management System
+# Voice of Light Chorale
 
-Voice of Light has been refactored from a static FormSubmit registration page into a full-stack choir management system. The preserved identity includes the original logo, the "Voice of Light Chorale" name, the "Your Voice, Our Harmony" message, SATB voice parts, and the registration/terms intent from the starter site.
+Full-stack choir portal and public website. The public site is built with React, Vite, and Tailwind; the API uses Express, Mongoose, and MongoDB. Netlify is the intended client host and Render the intended server host.
 
-## Repository Review
+## Capabilities
 
-The referenced GitHub repository contains a static `index.html` registration form, a `terms.html` policy page, Tailwind input/output CSS, one logo image, and a committed `node_modules` folder. There was no React application, no backend, no database layer, and no authentication workflow to preserve.
+- Public home, about, events, gallery, blog, contact, Our Music, Join Us, and ID verification routes.
+- Member login, registration review, profile editing, attendance history, dues history, portrait ID card, and a private choir library.
+- Admin member and attendance tools, registration approvals, blog publishing, content library uploads, payment records, and ID-card revocation/reissue.
+- Private file delivery for profile and audition photos, audition recordings, and library materials; public content is filtered to explicitly approved and consented items.
+- Development-only payment simulation. A real payment provider and verified callbacks are not configured; production simulation is disabled.
 
-Because the local working tree was empty and `git fetch` timed out on the remote dependency dump, the useful source was reviewed through the GitHub API and rebuilt locally as a clean monorepo.
+The project does not yet include the complete community feed, full calendar/RSVP workflow, single-use applicant invitation workflow, multi-track synchronised player, setlists, or all requested public editorial sections. See [PRODUCTION_UPGRADE.md](PRODUCTION_UPGRADE.md) for the audited status and release blockers. Do not treat this branch as a complete production release.
 
-## Architecture
+## Local Setup
 
-- `client/` contains the React, React Router, Tailwind CSS, Axios, React Hook Form, and React Icons frontend.
-- `server/` contains the Node.js, Express, MongoDB/Mongoose, JWT, Multer, Cloudinary-ready backend.
-- Backend code is organized by controllers, routes, models, middleware, services, config, and utilities.
-- Public pages use demo content while trying API calls first, so the interface is useful before the database is seeded.
-- Member and admin areas use protected routes and role checks.
-- Uploads use Cloudinary when configured and fall back to local development storage.
+Requirements: Node.js 20 or newer, npm 10 or newer, and a local MongoDB service.
 
-## Feature Coverage
+```powershell
+npm install
+Copy-Item server/.env.example server/.env
+```
 
-- Public landing page, about, executives, departments, gallery, events, blog/news preview, and contact.
-- Member registration with approval statuses: pending, approved, rejected, correction, suspended.
-- JWT login restricted to approved users.
-- Digital ID card payload with QR verification route.
-- Member dashboard with profile, payments, attendance, resources, announcements, birthdays, prayer, testimony, volunteering, suggestions, and dark mode entry points.
-- Admin dashboard with analytics, pending registrations, member management, payments, attendance, content, reports, and settings.
-- Monthly dues tracking at NGN 500 per month, payment history, receipts, and payment-provider abstraction hooks.
-- Attendance check-in by QR/code/manual, late status, reports, and analytics helpers.
-- Notifications, audit logs, contact messages, organization items, events, and content library models.
-- PWA manifest and service worker scaffold for installability and offline shell caching.
+For local development, set `MONGO_URI=mongodb://127.0.0.1:27017/voice_of_light_dev`, a local-only random `JWT_SECRET`, `CLIENT_URL=http://127.0.0.1:5173`, and matching local `CORS_ORIGINS`. Set `VITE_API_URL=http://127.0.0.1:5000/api` in `client/.env.local`.
 
-## Getting Started
+Start the client and API:
 
-1. Install dependencies:
+```powershell
+npm run dev
+```
 
-   ```bash
-   npm install
-   ```
+Client: <http://127.0.0.1:5173> | API health: <http://127.0.0.1:5000/api/health>
 
-2. Copy the backend environment template:
+The server does not create production credentials. Register a member through the site, then approve that pending registration with an existing admin account. To create local synthetic accounts, the seed tool requires an isolated local database named `voice_of_light_dev` (or a test database), `SEED_ALLOW_DESTRUCTIVE=true`, and all four `SEED_ADMIN_*` and `SEED_MEMBER_*` variables. It clears collections in that named database. Never point it at production or a database containing real data.
 
-   ```bash
-   cp server/.env.example server/.env
-   ```
+## Checks
 
-3. Update `server/.env` with MongoDB, JWT, Cloudinary, and app URLs.
+```powershell
+npm run lint
+npm test
+npm run build
+```
 
-4. Seed sample data:
+Integration tests require local MongoDB. They create a uniquely named `voice_of_light_test_*` database and private upload directory, then remove only those test resources.
 
-   ```bash
-   npm run seed
-   ```
+## Deployment Configuration
 
-5. Start both apps:
+Netlify build command: `npm run build`
+Netlify publish directory: `client/dist`
+Netlify environment: `VITE_API_URL=https://<render-service>.onrender.com/api`
 
-   ```bash
-   npm run dev
-   ```
+Render uses the root directory and `npm start` (or `npm run start --workspace server`). Configure these server variables in Render, not in Git:
 
-Frontend: `http://localhost:5173`
+- `NODE_ENV=production`, `PORT` (provided by Render), `MONGO_URI`, `JWT_SECRET` (unique random value, at least 32 characters), `CLIENT_URL`, `PUBLIC_APP_URL`, `CORS_ORIGINS`.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` for durable private uploads.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and optionally `SMTP_FROM` for password-reset email.
+- `MAX_FILE_SIZE_MB` (1 to 20), `MONTHLY_DUE`, and the verified `ORGANIZATION_*` details used by public pages.
+- Payment-provider variables are not sufficient by themselves: gateway checkout and signed webhook verification still need implementation before online payments are enabled.
 
-Backend: `http://localhost:5000/api/health`
+Production startup fails closed when the required database, HTTPS, SMTP, durable-media, or JWT configuration is missing. Do not enable simulated payments in production. Configure CORS only for the deployed Netlify origin(s). `client/public/_redirects` preserves React Router URLs on Netlify.
 
-## Demo Access After Seeding
+## Data Safety and Rollback
 
-- Admin: `admin@voiceoflight.local` / `AdminPass123!`
-- Member: `member@voiceoflight.local` / `MemberPass123!`
+No live database or upload migration has been run by this work. The Mongoose schema changes are additive; do not rely on a Git branch as a data backup.
 
-## Suggested Next Phases
+Before any approved production migration or release:
 
-1. Connect a real payment processor and webhook handler.
-2. Add PDF rendering for receipts, reports, certificates, and ID cards.
-3. Add email/SMS delivery providers for notification dispatch.
-4. Add automated tests around approval, payment balances, and attendance reports.
-5. Replace placeholder public photography with approved church/choir media.
+1. Record the exact database, MongoDB cluster, Render service, Netlify site, and Cloudinary account being targeted. Confirm each target with an authenticated read-only check first.
+2. Take a dated MongoDB backup outside this repository using the provider's snapshot/export facility or `mongodump --archive --gzip`. Keep the archive encrypted and access-controlled; never commit it or put credentials in a command history.
+3. Back up uploaded files or confirm the Cloudinary account's recovery/export procedure. Test database restoration to a separately named staging database and media retrieval with a staging account before changing production.
+4. For rollback, redeploy the prior Render release and Netlify artifact. Restore the pre-release database snapshot only if a data migration requires it, and restore media from its provider backup. Avoid overwriting newer production data without a separately approved recovery plan.
 
+No push, merge, or deployment is performed from this branch.

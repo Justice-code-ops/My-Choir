@@ -18,3 +18,25 @@ export const authLimiter = rateLimit({
   legacyHeaders: false
 });
 
+export const contactLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: {
+    success: false,
+    message: "Too many messages submitted. Please try again later."
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+export const verificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 40,
+  message: {
+    success: false,
+    message: "Too many ID verification attempts. Please try again later."
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+

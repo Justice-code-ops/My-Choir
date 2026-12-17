@@ -33,9 +33,10 @@ export const getMemberId = (user) => user?.memberId || user?.member?._id;
 export const resolveAssetUrl = (url) => {
   if (!url) return "";
   if (url.startsWith("http") || url.startsWith("data:")) return url;
-  if (url.startsWith("/uploads")) {
+  if (url.startsWith("/content/") || url.startsWith("/uploads")) {
     try {
-      const baseUrl = api.defaults.baseURL || "";
+      const baseUrl = String(api.defaults.baseURL || "").replace(/\/+$/, "");
+      if (url.startsWith("/content/")) return `${baseUrl}${url}`;
       const origin = baseUrl.startsWith("http")
         ? new URL(baseUrl).origin
         : (typeof window !== "undefined" ? window.location.origin : "");

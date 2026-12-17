@@ -8,18 +8,19 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { getPagination } from "../utils/pagination.js";
 import { recordAudit } from "../services/auditService.js";
 import { env } from "../config/env.js";
+import { serializeContentItem } from "../services/contentSerializer.js";
 
 export const getEvents = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
-  const { category, status } = req.query;
+  const { category } = req.query;
 
-  const filter = { visibility: "public" };
+  const filter = { visibility: "public", status: "published" };
   if (category) filter.category = category;
-  if (status) filter.status = status;
 
   const total = await Event.countDocuments(filter);
   const events = await Event.find(filter)
-    .sort({ startsAt: -1 })
+    .select("-attendanceCode -createdBy")
+    .sort({ startsAt: 1 })
     .skip(skip)
     .limit(limit);
 
@@ -36,7 +37,11 @@ export const getEvents = asyncHandler(async (req, res) => {
 });
 
 export const getEventById = asyncHandler(async (req, res) => {
-  const event = await Event.findById(req.params.id);
+  const event = await Event.findOne({
+    _id: req.params.id,
+    visibility: "public",
+    status: "published"
+  }).select("-attendanceCode -createdBy");
   if (!event) {
     throw new ApiError(404, "Event not found");
   }
@@ -51,8 +56,10 @@ export const getUpcomingEvents = asyncHandler(async (req, res) => {
   const now = new Date();
   const upcomingEvents = await Event.find({
     startsAt: { $gte: now },
-    visibility: "public"
+    visibility: "public",
+    status: "published"
   })
+    .select("-attendanceCode -createdBy")
     .sort({ startsAt: 1 })
     .limit(6);
 
@@ -67,12 +74,18 @@ export const getGallery = asyncHandler(async (req, res) => {
 
   const total = await ContentItem.countDocuments({
     type: { $in: ["gallery-image", "gallery-video"] },
-    visibility: "public"
+    visibility: "public",
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
   });
 
   const items = await ContentItem.find({
     type: { $in: ["gallery-image", "gallery-video"] },
-    visibility: "public"
+    visibility: "public",
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
   })
     .sort({ createdAt: -1 })
     .skip(skip)
@@ -80,7 +93,7 @@ export const getGallery = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: items,
+    data: items.map(serializeContentItem),
     pagination: {
       page,
       limit,
@@ -96,13 +109,17 @@ export const getBlog = asyncHandler(async (req, res) => {
   const total = await ContentItem.countDocuments({
     type: "blog",
     visibility: "public",
-    published: true
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
   });
 
   const posts = await ContentItem.find({
     type: "blog",
     visibility: "public",
-    published: true
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
   })
     .sort({ publishedAt: -1, createdAt: -1 })
     .skip(skip)
@@ -110,7 +127,7 @@ export const getBlog = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: posts,
+    data: posts.map(serializeContentItem),
     pagination: {
       page,
       limit,
@@ -127,7 +144,9 @@ export const getBlogPost = asyncHandler(async (req, res) => {
     type: "blog",
     slug,
     visibility: "public",
-    published: true
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
   });
 
   if (!post) {
@@ -136,31 +155,67 @@ export const getBlogPost = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: post
+    data: serializeContentItem(post)
   });
 });
 
 export const getAnnouncements = asyncHandler(async (req, res) => {
-  const { limit = 10 } = req.query;
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 10, 1), 50);
 
   const announcements = await ContentItem.find({
     type: "announcement",
-    visibility: { $in: ["public", "members"] },
-    published: true
+    visibility: "public",
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
   })
     .sort({ publishedAt: -1, createdAt: -1 })
-    .limit(parseInt(limit));
+    .limit(limit);
 
   res.json({
     success: true,
-    data: announcements
+    data: announcements.map(serializeContentItem)
+  });
+});
+
+export const getMusic = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getPagination(req.query);
+  const filter = {
+    type: "music-audio",
+    visibility: "public",
+    published: true,
+    approvedForPublic: true,
+    consentConfirmed: true
+  };
+  if (req.query.category) filter.category = String(req.query.category).slice(0, 80);
+  if (req.query.voicePart) filter.voicePart = String(req.query.voicePart).slice(0, 30);
+  if (req.query.featured === "true") filter.featured = true;
+  if (req.query.search) {
+    const query = String(req.query.search).trim().slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = [
+      { title: { $regex: query, $options: "i" } },
+      { composer: { $regex: query, $options: "i" } },
+      { tags: { $regex: query, $options: "i" } }
+    ];
+  }
+  const total = await ContentItem.countDocuments(filter);
+  const items = await ContentItem.find(filter)
+    .sort({ featured: -1, publishedAt: -1, createdAt: -1 })
+    .skip(skip)
+    .limit(limit);
+  res.json({
+    success: true,
+    data: items.map(serializeContentItem),
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) }
   });
 });
 
 export const getExecutives = asyncHandler(async (req, res) => {
   const executives = await OrganizationItem.find({
     type: "executive",
-    active: true
+    active: true,
+    publicApproved: true,
+    consentConfirmed: true
   }).sort({ order: 1, createdAt: 1 });
 
   res.json({
@@ -192,8 +247,7 @@ export const submitContact = asyncHandler(async (req, res) => {
 
   res.status(201).json({
     success: true,
-    message: "Message sent successfully. We will get back to you soon.",
-    data: contact
+    message: "Message sent successfully. We will get back to you soon."
   });
 });
 

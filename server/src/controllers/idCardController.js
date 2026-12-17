@@ -1,7 +1,13 @@
 import { Member } from "../models/Member.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { buildIdCardPayload } from "../services/idCardService.js";
+import {
+  buildIdCardPayload,
+  createVerificationReference,
+  isIdCardActive,
+  isVerificationReference
+} from "../services/idCardService.js";
+import { recordAudit } from "../services/auditService.js";
 
 const canManageIdCards = (user) => ["admin", "super-admin"].includes(user.role);
 
@@ -13,113 +19,98 @@ const assertCanAccessMember = (req, member) => {
 };
 
 export const generateIDCard = asyncHandler(async (req, res) => {
-  const { memberId } = req.params;
-
-  const member = await Member.findById(memberId).populate("user", "email role status");
-  if (!member) {
-    throw new ApiError(404, "Member not found");
-  }
-
+  const member = await Member.findById(req.params.memberId)
+    .select("+idCard.verificationToken")
+    .populate("user", "email role status");
+  if (!member) throw new ApiError(404, "Member not found");
   assertCanAccessMember(req, member);
+  if (member.status !== "approved") throw new ApiError(403, "Only approved members can generate ID cards");
 
-  if (member.status !== "approved") {
-    throw new ApiError(403, "Only approved members can generate ID cards");
-  }
-
-  const idCardPayload = await buildIdCardPayload(member);
-
-  res.json({
-    success: true,
-    message: "ID card generated",
-    data: idCardPayload
-  });
+  const data = await buildIdCardPayload(member);
+  res.json({ success: true, message: "ID card generated", data });
 });
 
 export const verifyIDCard = asyncHandler(async (req, res) => {
-  const { choirId } = req.params;
+  const { reference } = req.params;
+  if (!isVerificationReference(reference)) throw new ApiError(404, "ID not found");
 
-  const member = await Member.findOne({ choirId }).populate("user", "email role status");
-  if (!member) {
-    throw new ApiError(404, "ID not found");
-  }
+  const member = await Member.findOne({ "idCard.verificationToken": reference })
+    .select("fullName choirId status idCard.expiresAt idCard.revokedAt");
+  if (!member) throw new ApiError(404, "ID not found");
 
-  if (member.status !== "approved") {
-    throw new ApiError(403, "This ID is not valid");
-  }
+  const isValid = isIdCardActive(member);
+  const status = member.idCard?.revokedAt
+    ? "revoked"
+    : member.status !== "approved"
+      ? "inactive"
+      : member.idCard?.expiresAt && new Date(member.idCard.expiresAt) < new Date()
+        ? "expired"
+        : "active";
 
-  // Check if ID card has expired
-  if (member.idCard && member.idCard.expiresAt) {
-    if (new Date() > member.idCard.expiresAt) {
-      return res.json({
-        success: false,
-        message: "ID card has expired",
-        data: {
-          isValid: false,
-          name: member.fullName,
-          choirId: member.choirId,
-          photo: member.profilePicture?.url || null,
-          voicePart: member.voicePart,
-          choirPost: member.choirPost || "Choir Member",
-          status: "expired"
-        }
-      });
-    }
-  }
-
-  res.json({
+  res.set("Cache-Control", "no-store").json({
     success: true,
-    message: "ID verified",
+    message: isValid ? "ID verified" : "This ID is not valid",
     data: {
-      isValid: true,
+      isValid,
       name: member.fullName,
       choirId: member.choirId,
-      photo: member.profilePicture?.url || null,
-      voicePart: member.voicePart,
-      choirPost: member.choirPost || (["admin", "super-admin"].includes(member.user?.role) ? "Choir Administrator" : "Choir Member"),
-      status: member.status,
-      dateJoined: member.dateJoinedChoir,
-      expiryDate: member.idCard?.expiresAt || null
+      status,
+      validUntil: member.idCard?.expiresAt || null
     }
   });
 });
 
 export const downloadIDCard = asyncHandler(async (req, res) => {
-  const { memberId } = req.params;
-
-  const member = await Member.findById(memberId).populate("user", "email role status");
-  if (!member) {
-    throw new ApiError(404, "Member not found");
-  }
-
+  const member = await Member.findById(req.params.memberId)
+    .select("+idCard.verificationToken")
+    .populate("user", "email role status");
+  if (!member) throw new ApiError(404, "Member not found");
   assertCanAccessMember(req, member);
+  if (member.status !== "approved") throw new ApiError(403, "Only approved members can download ID cards");
 
-  if (member.status !== "approved") {
-    throw new ApiError(403, "Only approved members can download ID cards");
-  }
-
-  const idCardData = await buildIdCardPayload(member);
-
-  res.json({
-    success: true,
-    message: "ID card ready for download",
-    data: idCardData
-  });
+  const data = await buildIdCardPayload(member);
+  res.json({ success: true, message: "ID card ready for download", data });
 });
 
 export const getMemberIDCard = asyncHandler(async (req, res) => {
-  const member = await Member.findOne({ user: req.user._id }).populate("user", "email role status");
-  if (!member) {
-    throw new ApiError(404, "Member profile not found");
-  }
+  const member = await Member.findOne({ user: req.user._id })
+    .select("+idCard.verificationToken")
+    .populate("user", "email role status");
+  if (!member) throw new ApiError(404, "Member profile not found");
+  if (member.status !== "approved") throw new ApiError(403, "Your account must be approved to view your ID card");
 
-  if (member.status !== "approved") {
-    throw new ApiError(403, "Your account must be approved to view your ID card");
-  }
+  const data = await buildIdCardPayload(member);
+  res.set("Cache-Control", "private, no-store").json({ success: true, data });
+});
 
-  const idCardPayload = await buildIdCardPayload(member);
+export const revokeIDCard = asyncHandler(async (req, res) => {
+  const member = await Member.findById(req.params.memberId).select("+idCard.verificationToken");
+  if (!member) throw new ApiError(404, "Member not found");
+  if (!member.idCard?.verificationToken) throw new ApiError(400, "This member has no issued ID card");
 
-  res.json({
-    success: true,
-    data: idCardPayload
-  });
+  member.idCard.revokedAt = new Date();
+  await member.save();
+  await recordAudit(req, "ID_CARD_REVOKED", "Member", member._id, { choirId: member.choirId });
+  res.json({ success: true, message: "ID card verification has been revoked" });
+});
+
+export const reissueIDCard = asyncHandler(async (req, res) => {
+  const member = await Member.findById(req.params.memberId)
+    .select("+idCard.verificationToken")
+    .populate("user", "email role status");
+  if (!member) throw new ApiError(404, "Member not found");
+  if (member.status !== "approved") throw new ApiError(400, "Only approved members can receive an ID card");
+
+  member.idCard = {
+    ...member.idCard?.toObject?.(),
+    issuedAt: new Date(),
+    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+    verificationToken: createVerificationReference(),
+    revokedAt: undefined,
+    signatureLabel: member.idCard?.signatureLabel || "Choir Secretary"
+  };
+  await member.save();
+  await recordAudit(req, "ID_CARD_REISSUED", "Member", member._id, { choirId: member.choirId });
+  const data = await buildIdCardPayload(member);
+  res.json({ success: true, message: "ID card reissued", data });
 });

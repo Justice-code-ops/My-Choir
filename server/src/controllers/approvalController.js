@@ -7,6 +7,8 @@ import { getPagination } from "../utils/pagination.js";
 import { generateChoirId } from "../utils/idGenerator.js";
 import { recordAudit } from "../services/auditService.js";
 import { MEMBER_STATUSES } from "../constants/index.js";
+import { serializeMember } from "../services/memberSerializer.js";
+import { sendStoredFile } from "../services/mediaStorageService.js";
 
 export const getPendingApprovals = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
@@ -23,7 +25,7 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: members,
+    data: members.map(serializeMember),
     pagination: {
       page,
       limit,
@@ -31,6 +33,14 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
       pages: Math.ceil(total / limit)
     }
   });
+});
+
+export const getAuditionRecording = asyncHandler(async (req, res) => {
+  const member = await Member.findById(req.params.id).select("fullName applicationDetails.auditionRecording");
+  if (!member?.applicationDetails?.auditionRecording?.publicId) {
+    throw new ApiError(404, "No audition recording is available");
+  }
+  await sendStoredFile(member.applicationDetails.auditionRecording, res, { fileName: `${member.fullName}-audition` });
 });
 
 export const approveMember = asyncHandler(async (req, res) => {
@@ -89,7 +99,7 @@ export const approveMember = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "Member approved successfully",
-    data: member
+    data: serializeMember(member)
   });
 });
 
@@ -140,7 +150,7 @@ export const rejectMember = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "Member rejected",
-    data: member
+    data: serializeMember(member)
   });
 });
 
@@ -188,7 +198,7 @@ export const requestCorrection = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "Correction request sent",
-    data: member
+    data: serializeMember(member)
   });
 });
 

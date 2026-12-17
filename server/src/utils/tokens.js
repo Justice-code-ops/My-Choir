@@ -7,7 +7,8 @@ export const signToken = (user) =>
     {
       sub: user._id.toString(),
       role: user.role,
-      status: user.status
+      status: user.status,
+      ver: user.tokenVersion || 0
     },
     env.jwtSecret,
     { expiresIn: env.jwtExpiresIn }

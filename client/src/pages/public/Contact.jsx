@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { publicAPI } from "../../api/client";
 import { Mail, Phone, MapPin } from "lucide-react";
@@ -7,7 +8,15 @@ export default function Contact() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [churchInfo, setChurchInfo] = useState(null);
-  const { register, handleSubmit, formState: { errors }, reset } = useForm();
+  const [searchParams] = useSearchParams();
+  const { register, handleSubmit, formState: { errors }, reset, setValue } = useForm();
+
+  useEffect(() => {
+    if (searchParams.get("subject") === "rehearsal-visit") {
+      setValue("subject", "Rehearsal visit request");
+      setValue("message", "I would like to arrange a visit to a choir rehearsal. Please share the next available time and location.");
+    }
+  }, [searchParams, setValue]);
 
   useEffect(() => {
     const loadInfo = async () => {
@@ -85,7 +94,7 @@ export default function Contact() {
               message.includes("successfully")
                 ? "bg-green-50 dark:bg-green-900 text-green-700 dark:text-green-100"
                 : "bg-red-50 dark:bg-red-900 text-red-700 dark:text-red-100"
-            }`}>
+            }`} role={message.includes("successfully") ? "status" : "alert"}>
               {message}
             </div>
           )}

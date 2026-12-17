@@ -10,6 +10,7 @@ export default function Register() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [profilePicture, setProfilePicture] = useState(null);
+  const [auditionRecording, setAuditionRecording] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const { register, handleSubmit, formState: { errors }, watch } = useForm();
   const { user } = useAuthStore();
@@ -47,7 +48,7 @@ export default function Register() {
 
       delete payload.confirmPassword;
 
-      await authAPI.register(payload, profilePicture);
+      await authAPI.register(payload, profilePicture, auditionRecording);
       setSuccess("Registration successful. Please wait for admin approval before logging in.");
       setTimeout(() => navigate("/auth/login"), 2000);
     } catch (err) {
@@ -179,7 +180,7 @@ export default function Register() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Address</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">City / Area</label>
           <input
             {...register("address", { required: "Address is required" })}
             className="w-full px-4 py-2 border border-gray-300 dark:border-dark-600 rounded-lg dark:bg-dark-700 dark:text-white"
@@ -206,9 +207,78 @@ export default function Register() {
               <option value="Alto">Alto</option>
               <option value="Tenor">Tenor</option>
               <option value="Bass">Bass</option>
+              <option value="Not Sure">Not sure yet</option>
             </select>
             {errors.voicePart && <p className="text-red-500 text-sm mt-1">{errors.voicePart.message}</p>}
           </div>
+        </div>
+
+        <div className="space-y-4 border-t border-gray-200 pt-5 dark:border-dark-700">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Your music and availability</h2>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Choir or music experience</label>
+            <textarea
+              {...register("previousChoirExperience", { maxLength: { value: 1000, message: "Please keep this under 1,000 characters" } })}
+              maxLength={1000}
+              rows={3}
+              placeholder="Share any choir, singing, or music experience. Beginners are welcome."
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-dark-600 dark:bg-dark-700 dark:text-white"
+            />
+            {errors.previousChoirExperience && <p className="mt-1 text-sm text-red-600">{errors.previousChoirExperience.message}</p>}
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Instruments you play, if any</label>
+            <input
+              {...register("instrument", { maxLength: { value: 160, message: "Please keep this under 160 characters" } })}
+              maxLength={160}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-dark-600 dark:bg-dark-700 dark:text-white"
+            />
+            {errors.instrument && <p className="mt-1 text-sm text-red-600">{errors.instrument.message}</p>}
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Why would you like to join?</label>
+            <textarea
+              {...register("motivation", { required: "Please tell us what brings you to the choir", maxLength: { value: 1200, message: "Please keep this under 1,200 characters" } })}
+              maxLength={1200}
+              rows={4}
+              required
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-dark-600 dark:bg-dark-700 dark:text-white"
+            />
+            {errors.motivation && <p className="mt-1 text-sm text-red-600">{errors.motivation.message}</p>}
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Rehearsal availability</label>
+            <textarea
+              {...register("availability", { required: "Please share when you are generally available", maxLength: { value: 600, message: "Please keep this under 600 characters" } })}
+              maxLength={600}
+              rows={3}
+              required
+              placeholder="Days or times that generally work for you"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-dark-600 dark:bg-dark-700 dark:text-white"
+            />
+            {errors.availability && <p className="mt-1 text-sm text-red-600">{errors.availability.message}</p>}
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Optional audition recording</label>
+            <input
+              type="file"
+              accept="audio/mpeg,audio/wav,.mp3,.wav"
+              onChange={(event) => setAuditionRecording(event.target.files?.[0] || null)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-dark-600 dark:bg-dark-700 dark:text-white"
+            />
+            {auditionRecording && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Selected: {auditionRecording.name}</p>}
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Only authorised choir reviewers can access this file. MP3 or WAV audio.</p>
+          </div>
+          <label className="flex items-start gap-3 rounded-md border border-gray-200 p-4 text-sm text-gray-700 dark:border-dark-700 dark:text-gray-300">
+            <input
+              {...register("applicationConsent", { required: "Consent is required to submit an application" })}
+              type="checkbox"
+              required
+              className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600"
+            />
+            <span>I consent to the choir reviewing the information and optional audition recording I submit for membership consideration. I understand this application remains private and does not provide member portal access unless approved.</span>
+          </label>
+          {errors.applicationConsent && <p className="text-sm text-red-600">{errors.applicationConsent.message}</p>}
         </div>
 
         {/* Next of Kin */}

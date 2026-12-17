@@ -40,12 +40,12 @@ const eventSchema = new mongoose.Schema(
     visibility: {
       type: String,
       enum: ["public", "members", "admins"],
-      default: "public"
+      default: "admins"
     },
     status: {
       type: String,
       enum: ["draft", "published", "cancelled", "completed"],
-      default: "published",
+      default: "draft",
       index: true
     },
     rsvpEnabled: {

@@ -3,6 +3,10 @@ import { CheckCircle, CreditCard, FileText, Loader2, ReceiptText } from "lucide-
 import { paymentAPI } from "../../api/client";
 import { formatCurrency, formatDate, formatMonthYear } from "../../utils/format";
 
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+}[character]));
+
 export default function MemberPayments() {
   const [summary, setSummary] = useState(null);
   const [payments, setPayments] = useState([]);
@@ -95,7 +99,7 @@ export default function MemberPayments() {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Receipt ${receipt.receiptNumber}</title>
+          <title>Receipt ${escapeHtml(receipt.receiptNumber)}</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 32px; color: #111827; }
             .receipt { border: 1px solid #d1d5db; border-radius: 12px; padding: 24px; max-width: 560px; margin: 0 auto; }
@@ -111,14 +115,14 @@ export default function MemberPayments() {
             <h1>Voice of Light Chorale</h1>
             <h2>Dues Payment Receipt</h2>
             <dl>
-              <dt>Receipt Number</dt><dd>${receipt.receiptNumber}</dd>
-              <dt>Member</dt><dd>${receipt.memberName || summary?.memberName || ""}</dd>
-              <dt>Membership ID</dt><dd>${receipt.memberId || ""}</dd>
-              <dt>Period</dt><dd>${formatMonthYear(receipt.month, receipt.year)}</dd>
-              <dt>Amount</dt><dd>${formatCurrency(receipt.amount)}</dd>
-              <dt>Method</dt><dd>${receipt.method || "online"}</dd>
-              <dt>Status</dt><dd>${receipt.status || "paid"}</dd>
-              <dt>Paid At</dt><dd>${formatDate(receipt.paidAt || receipt.issuedAt)}</dd>
+              <dt>Receipt Number</dt><dd>${escapeHtml(receipt.receiptNumber)}</dd>
+              <dt>Member</dt><dd>${escapeHtml(receipt.memberName || summary?.memberName || "")}</dd>
+              <dt>Membership ID</dt><dd>${escapeHtml(receipt.memberId || "")}</dd>
+              <dt>Period</dt><dd>${escapeHtml(formatMonthYear(receipt.month, receipt.year))}</dd>
+              <dt>Amount</dt><dd>${escapeHtml(formatCurrency(receipt.amount))}</dd>
+              <dt>Method</dt><dd>${escapeHtml(receipt.method || "online")}</dd>
+              <dt>Status</dt><dd>${escapeHtml(receipt.status || "paid")}</dd>
+              <dt>Paid At</dt><dd>${escapeHtml(formatDate(receipt.paidAt || receipt.issuedAt))}</dd>
             </dl>
           </div>
           <script>window.onload = () => window.print();</script>
@@ -246,17 +250,17 @@ export default function MemberPayments() {
                     ))}
                   </select>
                 </div>
-                <button
-                  onClick={handlePay}
-                  disabled={processing || !selectedDue}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {processing ? <Loader2 className="animate-spin" size={18} /> : <CreditCard size={18} />}
-                  {processing ? "Confirming..." : "Confirm Payment"}
-                </button>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  This records a successful simulated online payment. A gateway provider can be connected behind this endpoint later.
-                </p>
+                {import.meta.env.DEV ? <>
+                  <button
+                    onClick={handlePay}
+                    disabled={processing || !selectedDue}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {processing ? <Loader2 className="animate-spin" size={18} /> : <CreditCard size={18} />}
+                    {processing ? "Confirming..." : "Simulate Payment"}
+                  </button>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Development-only payment simulation. No real payment is processed.</p>
+                </> : <p className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">Online payment is not configured. Please contact the choir finance team to arrange payment; no payment will be marked complete here.</p>}
               </div>
             ) : (
               <div className="bg-green-50 dark:bg-green-900 text-green-700 dark:text-green-100 rounded-lg p-4">

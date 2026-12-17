@@ -64,8 +64,43 @@ export const validateEnv = () => {
     const missing = [];
     if (!process.env.MONGO_URI) missing.push("MONGO_URI");
     if (!process.env.JWT_SECRET) missing.push("JWT_SECRET");
+    if (!process.env.CLIENT_URL) missing.push("CLIENT_URL");
+    if (!process.env.PUBLIC_APP_URL) missing.push("PUBLIC_APP_URL");
+    if (!process.env.CORS_ORIGINS) missing.push("CORS_ORIGINS");
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) missing.push("SMTP_HOST, SMTP_USER, SMTP_PASS");
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      missing.push("CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET (durable private uploads)");
+    }
     if (missing.length) {
       throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
     }
+
+    const errors = [];
+    if (env.jwtSecret.trim().length < 32 || env.jwtSecret === "dev-only-change-me") {
+      errors.push("JWT_SECRET must be a unique random value of at least 32 characters");
+    }
+    if (!env.mongoUri.startsWith("mongodb+srv://") && /mongodb:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(env.mongoUri)) {
+      errors.push("MONGO_URI must not point to localhost in production");
+    }
+    for (const [name, value] of [["CLIENT_URL", env.clientUrl], ["PUBLIC_APP_URL", env.publicAppUrl]]) {
+      try {
+        if (new URL(value).protocol !== "https:") errors.push(`${name} must use HTTPS`);
+      } catch {
+        errors.push(`${name} must be a valid URL`);
+      }
+    }
+    if (env.corsOrigins.some((origin) => {
+      try {
+        return new URL(origin).protocol !== "https:";
+      } catch {
+        return true;
+      }
+    })) {
+      errors.push("Every CORS_ORIGINS entry must be a valid HTTPS origin");
+    }
+    if (env.maxFileSizeMb < 1 || env.maxFileSizeMb > 20) {
+      errors.push("MAX_FILE_SIZE_MB must be between 1 and 20");
+    }
+    if (errors.length) throw new Error(`Invalid production configuration: ${errors.join("; ")}`);
   }
 };

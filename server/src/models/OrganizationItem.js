@@ -29,6 +29,15 @@ const organizationItemSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
       index: true
+    },
+    publicApproved: {
+      type: Boolean,
+      default: false,
+      index: true
+    },
+    consentConfirmed: {
+      type: Boolean,
+      default: false
     }
   },
   { timestamps: true }

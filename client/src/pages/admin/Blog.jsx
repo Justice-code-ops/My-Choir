@@ -9,8 +9,10 @@ const emptyForm = {
   body: "",
   category: "",
   tags: "",
-  visibility: "public",
-  published: true
+  visibility: "admins",
+  published: false,
+  approvedForPublic: false,
+  consentConfirmed: false
 };
 
 const getExcerpt = (post) => post.summary || post.body?.slice(0, 140) || "";
@@ -69,8 +71,10 @@ export default function AdminBlog() {
       body: post.body || "",
       category: post.category || "",
       tags: post.tags?.join(", ") || "",
-      visibility: post.visibility || "public",
-      published: Boolean(post.published)
+      visibility: post.visibility || "admins",
+      published: Boolean(post.published),
+      approvedForPublic: Boolean(post.approvedForPublic),
+      consentConfirmed: Boolean(post.consentConfirmed)
     });
   };
 
@@ -230,6 +234,30 @@ export default function AdminBlog() {
             </label>
           </div>
 
+          {form.visibility === "public" && (
+            <div className="space-y-3 border-l-4 border-amber-400 bg-amber-50 dark:bg-amber-950/30 p-4 text-sm text-gray-800 dark:text-gray-100">
+              <p>Public posts stay hidden until publication approval and any required consent are confirmed.</p>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={form.approvedForPublic}
+                  onChange={(event) => updateField("approvedForPublic", event.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>This post has been reviewed and approved for public release.</span>
+              </label>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={form.consentConfirmed}
+                  onChange={(event) => updateField("consentConfirmed", event.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>Any people, quotes, or media included have the required permission.</span>
+              </label>
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Summary</label>
             <textarea
@@ -311,6 +339,9 @@ export default function AdminBlog() {
                   </div>
                   {getExcerpt(post) && (
                     <p className="text-sm text-gray-600 dark:text-gray-300 mt-3">{getExcerpt(post)}</p>
+                  )}
+                  {post.visibility === "public" && post.published && (!post.approvedForPublic || !post.consentConfirmed) && (
+                    <p className="mt-3 text-xs font-medium text-amber-700 dark:text-amber-300">Hidden from visitors until approval and consent are confirmed.</p>
                   )}
                   <div className="flex flex-wrap gap-2 mt-4">
                     <button

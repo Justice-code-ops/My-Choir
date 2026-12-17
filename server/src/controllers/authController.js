@@ -3,20 +3,27 @@ import { User } from "../models/User.js";
 import { Notification } from "../models/Notification.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { signToken, generatePasswordResetToken, hashPasswordResetToken } from "../utils/tokens.js";
+import { signToken, generatePasswordResetToken, hashPasswordResetToken, cookieOptions } from "../utils/tokens.js";
 import * as authService from "../services/authService.js";
 import { recordAudit } from "../services/auditService.js";
 import { env } from "../config/env.js";
 import { isEmailConfigured, sendPasswordResetEmail } from "../services/emailService.js";
+import { serializeMember } from "../services/memberSerializer.js";
 
 export const register = asyncHandler(async (req, res) => {
-  if (!req.file) {
+  const profilePicture = req.files?.profilePicture?.[0];
+  const auditionRecording = req.files?.auditionRecording?.[0];
+  if (!profilePicture) {
     throw new ApiError(400, "Profile picture is required for registration");
+  }
+  if (auditionRecording && !auditionRecording.mimetype.startsWith("audio/")) {
+    throw new ApiError(400, "Audition recordings must be an audio file");
   }
 
   const { user, member } = await authService.registerMember({
     body: req.body,
-    file: req.file
+    file: profilePicture,
+    auditionFile: auditionRecording
   });
 
   // Record audit
@@ -52,7 +59,9 @@ export const login = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Email and password are required");
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() }).select("+passwordHash").populate("member");
+  const user = await User.findOne({ email: email.toLowerCase() })
+    .select("+passwordHash +tokenVersion")
+    .populate("member");
 
   if (!user || !(await user.comparePassword(password))) {
     throw new ApiError(401, "Invalid email or password");
@@ -70,12 +79,7 @@ export const login = asyncHandler(async (req, res) => {
   await recordAudit(req, "USER_LOGIN", "User", user._id, {});
 
   const token = signToken(user);
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-  });
+  res.cookie("token", token, cookieOptions());
 
   res.json({
     success: true,
@@ -86,7 +90,10 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 export const logout = asyncHandler(async (req, res) => {
-  res.clearCookie("token");
+  req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
+  await req.user.save();
+  const { maxAge: _maxAge, ...clearOptions } = cookieOptions();
+  res.clearCookie("token", clearOptions);
 
   // Record audit
   await recordAudit(req, "USER_LOGOUT", "User", req.user._id, {});
@@ -161,7 +168,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({
     passwordResetToken: hashPasswordResetToken(token),
     passwordResetExpiresAt: { $gt: new Date() }
-  });
+  }).select("+tokenVersion");
 
   if (!user) {
     throw new ApiError(400, "Invalid or expired reset token");
@@ -170,6 +177,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.passwordHash = await authService.hashPassword(password);
   user.passwordResetToken = undefined;
   user.passwordResetExpiresAt = undefined;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 
   // Record audit
@@ -212,6 +220,6 @@ export const updateProfile = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "Profile updated successfully",
-    data: member
+    data: serializeMember(member)
   });
 });

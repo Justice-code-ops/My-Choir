@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { approvalAPI } from "../../api/client";
 import { CheckCircle, XCircle, AlertCircle } from "lucide-react";
 
@@ -10,9 +10,13 @@ export default function AdminApprovals() {
   const [action, setAction] = useState(null);
   const [reason, setReason] = useState("");
   const [processing, setProcessing] = useState(false);
+  const [auditions, setAuditions] = useState({});
+  const [auditionLoading, setAuditionLoading] = useState(null);
+  const auditionUrls = useRef(new Set());
 
   useEffect(() => {
     fetchApprovals();
+    return () => auditionUrls.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
   const fetchApprovals = async () => {
@@ -31,6 +35,22 @@ export default function AdminApprovals() {
     setSelectedId(memberId);
     setAction(actionType);
     setReason("");
+  };
+
+  const loadAudition = async (memberId) => {
+    if (auditions[memberId]) return;
+    setAuditionLoading(memberId);
+    setError("");
+    try {
+      const response = await approvalAPI.getAuditionRecording(memberId);
+      const url = URL.createObjectURL(response.data);
+      auditionUrls.current.add(url);
+      setAuditions((current) => ({ ...current, [memberId]: url }));
+    } catch (err) {
+      setError(err.response?.data?.message || "The audition recording could not be opened.");
+    } finally {
+      setAuditionLoading(null);
+    }
   };
 
   const submitAction = async () => {
@@ -103,6 +123,17 @@ export default function AdminApprovals() {
                   <p className="text-gray-600 dark:text-gray-400">Registered: {new Date(member.createdAt).toLocaleDateString()}</p>
                   <p className="text-gray-600 dark:text-gray-400">Status: <span className="font-semibold capitalize">{member.status}</span></p>
                 </div>
+              </div>
+
+              <div className="mb-5 grid grid-cols-1 gap-4 border-y border-gray-200 py-4 text-sm dark:border-dark-700 md:grid-cols-2">
+                <div><p className="font-medium text-gray-800 dark:text-gray-200">Musical experience</p><p className="mt-1 whitespace-pre-wrap text-gray-600 dark:text-gray-400">{member.previousChoirExperience || "Not provided"}</p></div>
+                <div><p className="font-medium text-gray-800 dark:text-gray-200">Instruments</p><p className="mt-1 text-gray-600 dark:text-gray-400">{member.instrument || "Not provided"}</p></div>
+                <div><p className="font-medium text-gray-800 dark:text-gray-200">Why they want to join</p><p className="mt-1 whitespace-pre-wrap text-gray-600 dark:text-gray-400">{member.applicationDetails?.motivation || "Not provided"}</p></div>
+                <div><p className="font-medium text-gray-800 dark:text-gray-200">Availability</p><p className="mt-1 whitespace-pre-wrap text-gray-600 dark:text-gray-400">{member.applicationDetails?.availability || "Not provided"}</p></div>
+                <div><p className="font-medium text-gray-800 dark:text-gray-200">Application consent</p><p className="mt-1 text-gray-600 dark:text-gray-400">{member.applicationDetails?.consentConfirmedAt ? `Confirmed ${new Date(member.applicationDetails.consentConfirmedAt).toLocaleDateString()}` : "Not recorded"}</p></div>
+                {member.applicationDetails?.auditionRecording?.available && <div>
+                  {auditions[member._id] ? <audio controls preload="metadata" src={auditions[member._id]} className="w-full" aria-label={`Audition recording from ${member.fullName}`} /> : <button type="button" onClick={() => loadAudition(member._id)} disabled={auditionLoading === member._id} className="rounded-md border border-gray-300 px-3 py-2 font-medium text-blue-700 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-600 dark:text-blue-300 dark:hover:bg-dark-700">{auditionLoading === member._id ? "Loading recording..." : "Listen to audition"}</button>}
+                </div>}
               </div>
 
               {selectedId === member._id && action ? (

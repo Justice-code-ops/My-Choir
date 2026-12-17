@@ -33,6 +33,11 @@ const userSchema = new mongoose.Schema(
       ref: "Member"
     },
     lastLoginAt: Date,
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      select: false
+    },
     passwordResetToken: String,
     passwordResetExpiresAt: Date
   },
@@ -46,6 +51,7 @@ userSchema.methods.comparePassword = function comparePassword(password) {
 userSchema.set("toJSON", {
   transform(_doc, ret) {
     delete ret.passwordHash;
+    delete ret.tokenVersion;
     delete ret.passwordResetToken;
     delete ret.passwordResetExpiresAt;
     return ret;

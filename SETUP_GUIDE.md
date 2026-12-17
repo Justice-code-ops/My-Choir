@@ -1,400 +1,87 @@
-# Voice of Light Chorale - Full Stack Setup & Running Guide
+# Setup and Release Guide
 
-## Prerequisites
+## Local Development
 
-- Node.js 20+ installed
-- npm 10+ installed
-- MongoDB 4.0+ (for local development) OR MongoDB Atlas account
-- Git
+Install Node.js 20+ and npm 10+, start local MongoDB, then from the repository root:
 
-## Project Structure
-
-```
-voice-of-light/
-├── client/                 # React frontend (Vite)
-│   ├── src/
-│   │   ├── pages/         # Page components
-│   │   ├── components/    # Reusable components
-│   │   ├── api/           # API client
-│   │   ├── context/       # State management (Zustand)
-│   │   ├── routes/        # Router configuration
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── tailwind.config.js
-│   └── .env.local
-│
-├── server/                 # Express backend
-│   ├── src/
-│   │   ├── controllers/   # Request handlers
-│   │   ├── routes/        # API routes
-│   │   ├── models/        # MongoDB schemas
-│   │   ├── services/      # Business logic
-│   │   ├── middleware/    # Express middleware
-│   │   ├── utils/         # Utilities
-│   │   ├── config/        # Configuration
-│   │   ├── constants/     # Constants
-│   │   ├── app.js
-│   │   └── server.js
-│   ├── package.json
-│   ├── .env
-│   └── uploads/           # File storage
-│
-├── package.json           # Monorepo config
-└── README.md
-
-```
-
-## Installation
-
-### 1. Install Root Dependencies
-
-```bash
-cd "c:\Users\HomePC\Documents\VOICE OF LIGHT"
+```powershell
 npm install
+Copy-Item server/.env.example server/.env
 ```
 
-This installs the top-level `concurrently` package that allows running both servers at once.
+Edit `server/.env` for local use. Use a database named `voice_of_light_dev`, a strong local-only JWT secret, and local client/CORS URLs. Create `client/.env.local` with `VITE_API_URL=http://127.0.0.1:5000/api`.
 
-### 2. Backend Setup
+Run both services with `npm run dev`. The client is normally at `http://127.0.0.1:5173`, and the API health endpoint is `http://127.0.0.1:5000/api/health`.
 
-```bash
-cd server
-npm install
-```
+Available checks:
 
-The backend is already configured with all necessary dependencies:
-
-- Express.js
-- MongoDB/Mongoose
-- JWT authentication
-- Multer for file uploads
-- Cloudinary integration
-- And more...
-
-### 3. Frontend Setup
-
-```bash
-cd ../client
-npm install
-```
-
-This installs:
-
-- React & React Router
-- Axios for HTTP requests
-- Tailwind CSS
-- React Hook Form
-- React Icons
-- Zustand for state management
-
-## Configuration
-
-### Backend (.env file already created)
-
-**Location:** `server/.env`
-
-Already configured with:
-
-```
-NODE_ENV=development
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/voice_of_light
-JWT_SECRET=your-super-secret-jwt-key-change-in-production-12345678
-CLIENT_URL=http://localhost:5173
-CORS_ORIGINS=http://localhost:5173
-MONTHLY_DUE=500
-```
-
-**If using MongoDB Atlas instead:**
-
-```
-MONGO_URI=mongodb+srv://username:password@cluster.mongodb.net/voice_of_light
-```
-
-### Frontend (.env.local already created)
-
-**Location:** `client/.env.local`
-
-```
-VITE_API_URL=http://localhost:5000/api
-VITE_APP_NAME=Voice of Light Chorale
-```
-
-## Running the Application
-
-### Option 1: Run Everything (Recommended)
-
-From the root directory:
-
-```bash
-npm run dev
-```
-
-This starts:
-
-- **Backend API** on `http://localhost:5000`
-- **Frontend** on `http://localhost:5173`
-
-### Option 2: Run Separately
-
-**Terminal 1 - Backend:**
-
-```bash
-npm run server
-# or
-cd server && npm run dev
-```
-
-**Terminal 2 - Frontend:**
-
-```bash
-npm run client
-# or
-cd client && npm run dev
-```
-
-## Seeding Demo Data
-
-Before testing, populate the database with demo data:
-
-```bash
-cd server
-npm run seed
-```
-
-This creates:
-
-- **Admin account:** admin@voiceoflight.local / AdminPass123!
-- **Member account:** member@voiceoflight.local / MemberPass123!
-- 8 additional demo members
-- 3 sample events
-- Payment and attendance records
-- Notifications and content
-
-## Accessing the Application
-
-### Public Site
-
-- **URL:** `http://localhost:5173`
-- **Pages:** Home, About, Events, Gallery, Blog, Contact
-
-### Login
-
-- **URL:** `http://localhost:5173/auth/login`
-- Use demo credentials from seeding
-
-### Member Dashboard
-
-- **URL:** `http://localhost:5173/member/dashboard`
-- Available after login as a member
-
-### Admin Dashboard
-
-- **URL:** `http://localhost:5173/admin/dashboard`
-- Available after login as admin
-
-### Backend API Health Check
-
-- **URL:** `http://localhost:5000/api/health`
-
-## API Endpoints Summary
-
-### Authentication
-
-```
-POST   /api/auth/register
-POST   /api/auth/login
-POST   /api/auth/logout
-GET    /api/auth/me
-POST   /api/auth/forgot-password
-POST   /api/auth/reset-password
-PUT    /api/auth/profile
-```
-
-### Members
-
-```
-GET    /api/members/profile
-GET    /api/members
-GET    /api/members/:id
-GET    /api/members/search/query
-PUT    /api/members/:id
-GET    /api/members/:id/stats
-```
-
-### Approvals
-
-```
-GET    /api/approvals
-POST   /api/approvals/:id/approve
-POST   /api/approvals/:id/reject
-POST   /api/approvals/:id/correct
-GET    /api/approvals/stats
-```
-
-### Payments
-
-```
-POST   /api/payments
-GET    /api/payments
-GET    /api/payments/:memberId/history
-GET    /api/payments/:memberId/balance
-GET    /api/payments/receipt/:receiptNumber
-PATCH  /api/payments/:id/status
-```
-
-### Attendance
-
-```
-POST   /api/attendance/check-in
-POST   /api/attendance/record
-GET    /api/attendance/:memberId/history
-GET    /api/attendance/:memberId/stats
-GET    /api/attendance/report
-```
-
-### Admin
-
-```
-GET    /api/admin/dashboard
-GET    /api/admin/members/stats
-GET    /api/admin/financial-stats
-GET    /api/admin/audit-logs
-GET    /api/admin/export/members
-```
-
-### Public
-
-```
-GET    /api/public/events
-GET    /api/public/events/upcoming
-GET    /api/public/events/:id
-GET    /api/public/gallery
-GET    /api/public/blog
-GET    /api/public/blog/:slug
-GET    /api/public/announcements
-GET    /api/public/executives
-POST   /api/public/contact
-GET    /api/public/church-info
-```
-
-### Notifications
-
-```
-GET    /api/notifications
-GET    /api/notifications/unread-count
-PATCH  /api/notifications/:id/read
-PATCH  /api/notifications/read-all
-DELETE /api/notifications/:id
-```
-
-### ID Card
-
-```
-GET    /api/id-card/my-card
-GET    /api/id-card/:memberId/generate
-GET    /api/id-card/:memberId/download
-GET    /api/id-card/verify/:choirId
-```
-
-## Troubleshooting
-
-### Port Already in Use
-
-```bash
-# Backend (5000)
-npx kill-port 5000
-
-# Frontend (5173)
-npx kill-port 5173
-```
-
-### MongoDB Connection Issues
-
-- Ensure MongoDB is running: `mongod`
-- Check connection string in `.env`
-- Verify database name: `voice_of_light`
-
-### CORS Errors
-
-- Check `CORS_ORIGINS` in `server/.env`
-- Ensure frontend URL matches: `http://localhost:5173`
-
-### Module Not Found
-
-```bash
-# Delete node_modules and reinstall
-rm -r node_modules
-npm install
-```
-
-### Hot Reload Not Working
-
-- Vite should automatically reload on file changes
-- Check that `npm run dev` is running the Vite dev server
-
-## Building for Production
-
-### Frontend Build
-
-```bash
-cd client
+```powershell
+npm run lint
+npm test
 npm run build
 ```
 
-Generates optimized build in `client/dist/`
+`npm test` connects only to a unique local `voice_of_light_test_*` database and its matching temporary uploads directory. It removes those isolated resources after the run. It does not migrate or clear `voice_of_light` or any live database.
 
-### Backend Deployment
+## Local Synthetic Seed
 
-```bash
-cd server
-npm run start
+The seed script is destructive within its target database. It refuses production, non-local hosts, and database names outside `voice_of_light_dev`, `voice_of_light_development`, or `voice_of_light_test*`. It also requires explicit confirmation and non-default account credentials:
+
+```powershell
+$env:MONGO_URI = "mongodb://127.0.0.1:27017/voice_of_light_dev"
+$env:SEED_ALLOW_DESTRUCTIVE = "true"
+$env:SEED_ADMIN_EMAIL = "admin@example.test"
+$env:SEED_ADMIN_PASSWORD = "use-a-unique-local-password"
+$env:SEED_MEMBER_EMAIL = "member@example.test"
+$env:SEED_MEMBER_PASSWORD = "use-another-unique-local-password"
+npm run seed
 ```
 
-## Next Steps
+Only run this after verifying the local database target. Never use these synthetic records or accounts in production.
 
-1. **Build Login/Register UI** - Implement full registration form with validation
-2. **Member Dashboard** - Create dashboard with stats, payments, attendance
-3. **Admin Dashboard** - Build analytics and management interfaces
-4. **Payment Integration** - Connect to Paystack or Flutterwave
-5. **ID Card Generation** - Implement PDF export functionality
-6. **Notifications** - Add real-time notification system
-7. **Testing** - Write unit and integration tests
-8. **Deployment** - Deploy to production (Vercel, Heroku, etc.)
+## Netlify Client
 
-## Tech Stack Summary
+- Base directory: repository root.
+- Build command: `npm run build`.
+- Publish directory: `client/dist`.
+- Environment variable: `VITE_API_URL=https://<your-render-service>.onrender.com/api`.
+- `client/public/_redirects` sends client-side routes to the SPA entry point.
 
-**Frontend:**
+Set the exact Netlify URL (or approved custom domain) in the Render CORS allowlist. Keep all API secrets on Render only.
 
-- React 18 with Vite
-- React Router v6
-- Tailwind CSS with dark mode
-- Zustand for state management
-- Axios for HTTP requests
-- React Hook Form for forms
+## Render API
 
-**Backend:**
+Set the root directory to the repository root and the start command to `npm start`. Configure the following in the Render dashboard without committing values:
 
-- Node.js/Express
-- MongoDB with Mongoose
-- JWT authentication
-- Multer for file uploads
-- Cloudinary for cloud storage
-- Express Validator
+| Variable | Purpose |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `MONGO_URI` | Production MongoDB connection string |
+| `JWT_SECRET` | Unique random secret, 32+ characters |
+| `CLIENT_URL` | HTTPS Netlify URL |
+| `PUBLIC_APP_URL` | HTTPS public site URL used in emails and QR verification |
+| `CORS_ORIGINS` | Comma-separated HTTPS origins only |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Real password-reset email delivery |
+| `SMTP_FROM` | Optional verified sender; defaults to the configured choir email |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Durable private profile, audition, and library uploads |
+| `MAX_FILE_SIZE_MB` | Upload and retrieval limit from 1 to 20 MB |
+| `MONTHLY_DUE` | Choir-approved monthly dues amount |
+| `ORGANIZATION_NAME`, `ORGANIZATION_EMAIL`, `ORGANIZATION_PHONE`, `ORGANIZATION_LOCATION` | Verified public contact details |
 
-**DevTools:**
+The default public contact email is `voxluminachorale@gmail.com`. Add official social URLs only after they are verified. Do not use Render's ephemeral filesystem as the only production media store. Production startup intentionally fails if durable upload, SMTP, HTTPS, CORS, MongoDB, or JWT settings are absent or unsafe.
 
-- ESLint for code quality
-- Morgan for request logging
-- Helmet for security headers
+Online payment gateway checkout and signed webhook handling are not implemented. Development simulation cannot run in production. Do not report or record simulated transactions as real payments.
 
-## Support
+## Release Safety
 
-For any issues or questions, refer to:
+No live migration, backup, push, or deployment was performed by this upgrade. The new schema fields are additive, but the production database and Cloudinary account still need owner-verified backups before a release.
 
-- Backend: `server/README.md` (to be created)
-- Frontend: `client/README.md` (to be created)
-- API Documentation: See API endpoints above
+Before an approved deployment, verify the exact Render service, Netlify site, MongoDB cluster/database, and Cloudinary account. Export an encrypted MongoDB archive and back up the upload provider outside the repository. Restore the database to an isolated staging database and verify file reads before any production change. For rollback, redeploy the prior Render service version and Netlify artifact; restore the snapshot only when a migration requires it, and follow the media provider's recovery procedure. Never use a Git reset or branch switch as data recovery.
+
+## Current Production Gaps
+
+- Configure real SMTP and send/verify a password reset through the deployed service.
+- Configure Cloudinary and verify private upload, access, deletion, and recovery from Render.
+- Implement a real payment provider with signed callback/webhook verification.
+- Supply approved choir photography, performance recordings, verified history and leadership details, rehearsal venue/schedule, and official social links.
+- Complete remaining community, calendar, invitation, setlist, and full editorial workflows listed in `PRODUCTION_UPGRADE.md`.

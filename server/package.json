@@ -8,7 +8,8 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed": "node src/seed.js",
-    "lint": "node --check src/server.js"
+    "lint": "node scripts/check-source.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

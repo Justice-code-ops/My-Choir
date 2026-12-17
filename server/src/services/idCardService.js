@@ -1,8 +1,20 @@
+import crypto from "crypto";
 import QRCode from "qrcode";
 import { env } from "../config/env.js";
 import { generateChoirId } from "../utils/idGenerator.js";
 
-export const buildVerificationUrl = (choirId) => `${env.publicAppUrl}/verify/${encodeURIComponent(choirId)}`;
+export const createVerificationReference = () => crypto.randomBytes(32).toString("base64url");
+
+export const buildVerificationUrl = (reference) =>
+  `${env.publicAppUrl.replace(/\/+$/, "")}/verify/${encodeURIComponent(reference)}`;
+
+export const isVerificationReference = (reference) =>
+  typeof reference === "string" && /^[A-Za-z0-9_-]{43}$/.test(reference);
+
+export const isIdCardActive = (member, now = new Date()) =>
+  member.status === "approved"
+  && !member.idCard?.revokedAt
+  && (!member.idCard?.expiresAt || new Date(member.idCard.expiresAt) >= now);
 
 export const ensureIdCardForMember = async (member) => {
   let changed = false;
@@ -12,8 +24,20 @@ export const ensureIdCardForMember = async (member) => {
     changed = true;
   }
 
+  if (!member.idCard?.verificationToken && !member.idCard?.revokedAt) {
+    member.idCard = {
+      ...member.idCard?.toObject?.(),
+      issuedAt: member.idCard?.issuedAt || new Date(),
+      expiresAt: member.idCard?.expiresAt || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      signatureLabel: member.idCard?.signatureLabel || "Choir Secretary",
+      verificationToken: createVerificationReference()
+    };
+    changed = true;
+  }
+
   if (!member.idCard?.issuedAt || !member.idCard?.expiresAt) {
     member.idCard = {
+      ...member.idCard?.toObject?.(),
       issuedAt: member.idCard?.issuedAt || new Date(),
       expiresAt: member.idCard?.expiresAt || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
       signatureLabel: member.idCard?.signatureLabel || "Choir Secretary"
@@ -30,7 +54,7 @@ export const ensureIdCardForMember = async (member) => {
 
 export const buildIdCardPayload = async (member) => {
   await ensureIdCardForMember(member);
-  const verificationUrl = buildVerificationUrl(member.choirId);
+  const verificationUrl = buildVerificationUrl(member.idCard.verificationToken || "");
   const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl, {
     errorCorrectionLevel: "M",
     margin: 1,
@@ -54,11 +78,13 @@ export const buildIdCardPayload = async (member) => {
       voicePart: member.voicePart,
       phone: member.phone,
       email: member.email,
-      photoUrl: member.profilePicture?.url,
+      photoUrl: member.profilePicture?.publicId
+        ? `/members/${member._id}/photo?v=${new Date(member.updatedAt || 0).getTime()}`
+        : null,
       dateJoined: member.dateJoinedChoir || member.dateJoinedChurch || member.createdAt,
       registrationDate: member.createdAt,
       status: member.status,
-      isActive: member.status === "approved" && (!member.idCard?.expiresAt || new Date(member.idCard.expiresAt) >= new Date())
+      isActive: isIdCardActive(member)
     },
     issuedAt: member.idCard?.issuedAt,
     expiresAt: member.idCard?.expiresAt,

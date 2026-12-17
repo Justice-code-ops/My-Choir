@@ -6,6 +6,7 @@ import {
   FiDollarSign,
   FiCalendar,
   FiFileText,
+  FiMusic,
   FiCreditCard,
   FiChevronDown
 } from "react-icons/fi";
@@ -22,7 +23,8 @@ export default function Sidebar() {
     { icon: FiDollarSign, label: "Payments", path: "/admin/payments" },
     { icon: FiCalendar, label: "Attendance", path: "/admin/attendance" },
     { icon: FiCreditCard, label: "My ID", path: "/admin/id-card" },
-    { icon: FiFileText, label: "Blog", path: "/admin/blog" }
+    { icon: FiFileText, label: "Blog", path: "/admin/blog" },
+    { icon: FiMusic, label: "Library", path: "/admin/library" }
   ];
 
   const isActive = (path) => location.pathname === path;

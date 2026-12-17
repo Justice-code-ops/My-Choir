@@ -1,7 +1,7 @@
 import { Router } from "express";
 import * as approvalController from "../controllers/approvalController.js";
 import { authenticate, authorize } from "../middleware/auth.js";
-import { body } from "express-validator";
+import { body, param } from "express-validator";
 import { validate } from "../middleware/validate.js";
 
 const router = Router();
@@ -15,6 +15,7 @@ router.get("/", approvalController.getPendingApprovals);
 
 // Get approval stats
 router.get("/stats", approvalController.getApprovalStats);
+router.get("/:id/audition", [param("id").isMongoId()], validate, approvalController.getAuditionRecording);
 
 // Approve member
 router.post(

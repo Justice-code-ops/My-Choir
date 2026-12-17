@@ -12,7 +12,7 @@ export const MEMBER_STATUSES = Object.freeze({
   SUSPENDED: "suspended"
 });
 
-export const VOICE_PARTS = ["Soprano", "Alto", "Tenor", "Bass", "Instrumentalist"];
+export const VOICE_PARTS = ["Soprano", "Alto", "Tenor", "Bass", "Instrumentalist", "Not Sure"];
 
 export const CONTENT_TYPES = [
   "gallery-image",

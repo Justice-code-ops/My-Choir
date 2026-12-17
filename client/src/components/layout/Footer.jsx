@@ -26,7 +26,7 @@ export default function Footer() {
   ].filter((item) => item.url);
 
   const organizationName = churchInfo?.name || "Voice of Light Chorale";
-  const tagline = churchInfo?.tagline || "Your Voice, Our Harmony";
+  const tagline = churchInfo?.tagline || "Many Voices. One Light. One Purpose.";
 
   return (
     <footer className="bg-dark-800 dark:bg-dark-900 text-white">
@@ -44,8 +44,10 @@ export default function Footer() {
             <ul className="space-y-2 text-gray-400">
               <li><Link to="/" className="hover:text-white">Home</Link></li>
               <li><Link to="/about" className="hover:text-white">About</Link></li>
+              <li><Link to="/our-music" className="hover:text-white">Our Music</Link></li>
               <li><Link to="/events" className="hover:text-white">Events</Link></li>
               <li><Link to="/gallery" className="hover:text-white">Gallery</Link></li>
+              <li><Link to="/join-us" className="hover:text-white">Join Us</Link></li>
             </ul>
           </div>
 
@@ -67,16 +69,11 @@ export default function Footer() {
                   <Icon size={24} />
                 </a>
               ))}
-              {churchInfo?.email ? (
-                <a href={`mailto:${churchInfo.email}`} aria-label="Email" className="text-gray-400 hover:text-white">
-                  <FiMail size={24} />
-                </a>
-              ) : (
-                <Link to="/contact" aria-label="Contact" className="text-gray-400 hover:text-white">
-                  <FiMail size={24} />
-                </Link>
-              )}
+              <a href={`mailto:${churchInfo?.email || "voxluminachorale@gmail.com"}`} aria-label="Email Voice of Light Chorale" title={churchInfo?.email || "voxluminachorale@gmail.com"} className="text-gray-400 hover:text-white">
+                <FiMail size={24} />
+              </a>
             </div>
+            <a href={`mailto:${churchInfo?.email || "voxluminachorale@gmail.com"}`} className="mt-3 inline-block break-all text-sm text-gray-300 hover:text-white">{churchInfo?.email || "voxluminachorale@gmail.com"}</a>
           </div>
         </div>
 

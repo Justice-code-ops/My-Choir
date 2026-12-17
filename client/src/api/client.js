@@ -35,12 +35,13 @@ api.interceptors.response.use(
 
 // Auth endpoints
 export const authAPI = {
-  register: (data, file) => {
+  register: (data, file, auditionRecording) => {
     const formData = new FormData();
     Object.keys(data).forEach((key) => {
       formData.append(key, data[key]);
     });
     if (file) formData.append("profilePicture", file);
+    if (auditionRecording) formData.append("auditionRecording", auditionRecording);
     return api.post("/auth/register", formData);
   },
   login: (email, password) => api.post("/auth/login", { email, password }),
@@ -119,7 +120,8 @@ export const approvalAPI = {
   requestCorrection: (id, data) => api.post(`/approvals/${id}/correct`, {
     requiredCorrections: data?.requiredCorrections || data?.reason || data
   }),
-  getStats: () => api.get("/approvals/stats")
+  getStats: () => api.get("/approvals/stats"),
+  getAuditionRecording: (id) => api.get(`/approvals/${id}/audition`, { responseType: "blob" })
 };
 
 // Admin endpoints
@@ -136,7 +138,30 @@ export const adminContentAPI = {
   listBlogPosts: (params) => api.get("/admin/blog", { params }),
   createBlogPost: (data) => api.post("/admin/blog", data),
   updateBlogPost: (id, data) => api.put(`/admin/blog/${id}`, data),
-  deleteBlogPost: (id) => api.delete(`/admin/blog/${id}`)
+  deleteBlogPost: (id) => api.delete(`/admin/blog/${id}`),
+  listMedia: (params) => api.get("/admin/media", { params }),
+  createMedia: (data, file) => {
+    const formData = new FormData();
+    Object.entries(data).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) formData.append(key, Array.isArray(value) ? value.join(",") : value);
+    });
+    if (file) formData.append("file", file);
+    return api.post("/admin/media", formData);
+  },
+  updateMedia: (id, data, file) => {
+    if (!file) return api.put(`/admin/media/${id}`, data);
+    const formData = new FormData();
+    Object.entries(data).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) formData.append(key, Array.isArray(value) ? value.join(",") : value);
+    });
+    formData.append("file", file);
+    return api.put(`/admin/media/${id}`, formData);
+  },
+  deleteMedia: (id) => api.delete(`/admin/media/${id}`)
+};
+
+export const libraryAPI = {
+  listAvailable: (params) => api.get("/content", { params })
 };
 
 // Notification endpoints
@@ -153,7 +178,9 @@ export const idCardAPI = {
   getMyCard: () => api.get("/id-card/my-card"),
   generateCard: (memberId) => api.get(`/id-card/${memberId}/generate`),
   downloadCard: (memberId) => api.get(`/id-card/${memberId}/download`),
-  verifyCard: (choirId) => api.get(`/id-card/verify/${choirId}`)
+  verifyCard: (reference) => api.get(`/id-card/verify/${reference}`),
+  revokeCard: (memberId) => api.patch(`/id-card/${memberId}/revoke`),
+  reissueCard: (memberId) => api.post(`/id-card/${memberId}/reissue`)
 };
 
 // Public endpoints
@@ -162,6 +189,7 @@ export const publicAPI = {
   getUpcomingEvents: () => api.get("/public/events/upcoming"),
   getEventById: (id) => api.get(`/public/events/${id}`),
   getGallery: (params) => api.get("/public/gallery", { params }),
+  getMusic: (params) => api.get("/public/music", { params }),
   getBlog: (params) => api.get("/public/blog", { params }),
   getBlogPost: (slug) => api.get(`/public/blog/${slug}`),
   getAnnouncements: (limit) => api.get("/public/announcements", { params: { limit } }),

@@ -1,8 +1,45 @@
 import { create } from "zustand";
 import { authAPI } from "../api/client.js";
 
+const toAuthSnapshot = (user) => {
+  if (!user) return null;
+  const member = user.member;
+  return {
+    id: user.id || user._id,
+    _id: user._id || user.id,
+    userId: user.userId || user.id || user._id,
+    memberId: user.memberId || member?._id,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    fullName: user.fullName || member?.fullName,
+    voicePart: user.voicePart || member?.voicePart,
+    choirPost: user.choirPost || member?.choirPost,
+    choirId: user.choirId || member?.choirId,
+    createdAt: user.createdAt || member?.createdAt,
+    member: member ? {
+      _id: member._id,
+      fullName: member.fullName,
+      voicePart: member.voicePart,
+      choirPost: member.choirPost,
+      choirId: member.choirId,
+      status: member.status,
+      createdAt: member.createdAt
+    } : null
+  };
+};
+
+const readStoredUser = () => {
+  try {
+    return toAuthSnapshot(JSON.parse(localStorage.getItem("user") || "null"));
+  } catch {
+    localStorage.removeItem("user");
+    return null;
+  }
+};
+
 export const useAuthStore = create((set) => ({
-  user: JSON.parse(localStorage.getItem("user") || "null"),
+  user: readStoredUser(),
   token: localStorage.getItem("token") || null,
   loading: false,
   error: null,
@@ -10,7 +47,7 @@ export const useAuthStore = create((set) => ({
   setUser: (user) => {
     set({ user });
     if (user) {
-      localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("user", JSON.stringify(toAuthSnapshot(user)));
     } else {
       localStorage.removeItem("user");
     }
@@ -32,7 +69,7 @@ export const useAuthStore = create((set) => ({
       const { token, data } = response.data;
       set({ token, user: data, loading: false });
       localStorage.setItem("token", token);
-      localStorage.setItem("user", JSON.stringify(data));
+      localStorage.setItem("user", JSON.stringify(toAuthSnapshot(data)));
       return response.data;
     } catch (error) {
       const message = error.response?.data?.message || "Login failed";
@@ -71,6 +108,7 @@ export const useAuthStore = create((set) => ({
     try {
       const response = await authAPI.getCurrentUser();
       set({ user: response.data.data, loading: false });
+      localStorage.setItem("user", JSON.stringify(toAuthSnapshot(response.data.data)));
       return response.data.data;
     } catch (error) {
       set({ user: null, token: null, loading: false });

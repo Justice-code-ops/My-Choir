@@ -14,10 +14,10 @@ import { MEMBER_STATUSES, ROLES, VOICE_PARTS } from "./constants/index.js";
 import { generateChoirId } from "./utils/idGenerator.js";
 import { generateReceiptNumber } from "./services/paymentService.js";
 
-const adminEmail = process.env.SEED_ADMIN_EMAIL || "admin@voiceoflight.org";
-const adminPassword = process.env.SEED_ADMIN_PASSWORD || "AdminPass123!";
-const memberEmail = process.env.SEED_MEMBER_EMAIL || "member@voiceoflight.org";
-const memberPassword = process.env.SEED_MEMBER_PASSWORD || "MemberPass123!";
+const adminEmail = process.env.SEED_ADMIN_EMAIL;
+const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+const memberEmail = process.env.SEED_MEMBER_EMAIL;
+const memberPassword = process.env.SEED_MEMBER_PASSWORD;
 
 const log = (message) => process.stdout.write(`${message}\n`);
 
@@ -63,8 +63,21 @@ const seedDatabase = async () => {
     throw new Error("Refusing to run the seed script while NODE_ENV=production");
   }
 
+  const target = new URL(env.mongoUri);
+  const databaseName = decodeURIComponent(target.pathname.replace(/^\/+/, ""));
+  const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+  if (!localHosts.has(target.hostname) || !/^voice_of_light_(dev|development|test(?:_[a-z0-9-]+)?)$/i.test(databaseName)) {
+    throw new Error("Seeding is limited to a local voice_of_light_dev or voice_of_light_test database");
+  }
+  if (process.env.SEED_ALLOW_DESTRUCTIVE !== "true") {
+    throw new Error("Set SEED_ALLOW_DESTRUCTIVE=true after confirming this isolated database may be cleared");
+  }
+  if (![adminEmail, adminPassword, memberEmail, memberPassword].every(Boolean)) {
+    throw new Error("Set SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_MEMBER_EMAIL and SEED_MEMBER_PASSWORD");
+  }
+
   await connectDB();
-  log("Seeding local development database...");
+  log(`Seeding isolated local database '${databaseName}'...`);
 
   await resetCollections();
   log("Cleared existing local records");

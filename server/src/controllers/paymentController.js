@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { getPagination } from "../utils/pagination.js";
 import { calculateBalance, calculatePaymentSummary, getDueMonths, generateReceiptNumber } from "../services/paymentService.js";
 import { recordAudit } from "../services/auditService.js";
+import { env } from "../config/env.js";
 
 const canManagePayments = (user) => ["admin", "super-admin"].includes(user.role);
 
@@ -253,6 +254,9 @@ export const getMyPaymentHistory = asyncHandler(async (req, res) => {
 });
 
 export const simulateMemberPayment = asyncHandler(async (req, res) => {
+  if (env.nodeEnv === "production") {
+    throw new ApiError(503, "Online payment confirmation is unavailable until a payment gateway is configured");
+  }
   const { month, year, amount } = req.body;
   const parsedMonth = Number(month);
   const parsedYear = Number(year);
@@ -273,9 +277,13 @@ export const simulateMemberPayment = asyncHandler(async (req, res) => {
     throw new ApiError(403, "Only approved members can pay dues");
   }
 
+  if (amount !== undefined && Number(amount) !== Number(member.monthlyDue)) {
+    throw new ApiError(400, "Payment amount must match the current monthly due");
+  }
+
   const payment = await recordSuccessfulPayment({
     member,
-    amount: Number(amount) || member.monthlyDue,
+    amount: member.monthlyDue,
     month: parsedMonth,
     year: parsedYear,
     method: "online",

@@ -16,10 +16,32 @@ export const authenticate = async (req, _res, next) => {
     if (!token) throw new ApiError(401, "Authentication required");
 
     const payload = jwt.verify(token, env.jwtSecret);
-    const user = await User.findById(payload.sub).populate("member");
+    const user = await User.findById(payload.sub).select("+tokenVersion").populate("member");
     if (!user) throw new ApiError(401, "Invalid session");
+    if ((payload.ver || 0) !== (user.tokenVersion || 0)) throw new ApiError(401, "Session has been revoked");
     if (user.status === MEMBER_STATUSES.SUSPENDED) throw new ApiError(403, "Account suspended");
+    if (user.status !== MEMBER_STATUSES.APPROVED) throw new ApiError(403, "Your account is not approved for portal access");
 
+    req.user = user;
+    next();
+  } catch (error) {
+    next(error instanceof ApiError ? error : new ApiError(401, "Invalid or expired token"));
+  }
+};
+
+export const optionalAuthenticate = async (req, _res, next) => {
+  try {
+    const token = getToken(req);
+    if (!token) return next();
+
+    const payload = jwt.verify(token, env.jwtSecret);
+    const user = await User.findById(payload.sub).select("+tokenVersion").populate("member");
+    if (!user || (payload.ver || 0) !== (user.tokenVersion || 0)) {
+      throw new ApiError(401, "Invalid session");
+    }
+    if (user.status !== MEMBER_STATUSES.APPROVED) {
+      throw new ApiError(403, "Your account is not approved for portal access");
+    }
     req.user = user;
     next();
   } catch (error) {

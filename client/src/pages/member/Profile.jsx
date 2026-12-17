@@ -3,7 +3,8 @@ import { useForm } from "react-hook-form";
 import { Camera, Save } from "lucide-react";
 import { memberAPI } from "../../api/client";
 import { useAuthStore } from "../../context/authStore";
-import { formatDate, getMemberFromUser, resolveAssetUrl } from "../../utils/format";
+import PrivateImage from "../../components/PrivateImage";
+import { formatDate, getMemberFromUser } from "../../utils/format";
 
 const toInputDate = (value) => {
   if (!value) return "";
@@ -14,7 +15,9 @@ const toInputDate = (value) => {
 
 export default function MemberProfile() {
   const { user, setUser } = useAuthStore();
-  const member = getMemberFromUser(user);
+  const [profileMember, setProfileMember] = useState(() => getMemberFromUser(user));
+  const member = profileMember;
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
@@ -38,20 +41,44 @@ export default function MemberProfile() {
     baptized: Boolean(member.baptized),
     confirmed: Boolean(member.confirmed),
     dateJoinedChurch: toInputDate(member.dateJoinedChurch),
-    emergencyNotes: member.emergencyNotes || ""
+    emergencyNotes: member.emergencyNotes || "",
+    showInDirectory: Boolean(member.showInDirectory),
+    showProfilePhotoInDirectory: Boolean(member.showProfilePhotoInDirectory)
   }), [member, user]);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-    reset
+    reset,
+    watch
   } = useForm({ defaultValues });
+  const showInDirectory = watch("showInDirectory", defaultValues.showInDirectory);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingProfile(true);
+    memberAPI.getProfile().then((response) => {
+      if (active) setProfileMember(response.data?.data || {});
+    }).catch((error) => {
+      if (active) {
+        setMessage(error.response?.data?.message || "Your profile could not be loaded.");
+        setMessageType("error");
+      }
+    }).finally(() => {
+      if (active) setLoadingProfile(false);
+    });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     reset(defaultValues);
-    setPreviewUrl(resolveAssetUrl(member.profilePicture?.url));
+    if (!profilePicture) setPreviewUrl(member.profilePicture?.url || "");
   }, [defaultValues, member.profilePicture?.url, reset]);
+
+  useEffect(() => () => {
+    if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   const showMessage = (text, type = "success") => {
     setMessage(text);
@@ -65,7 +92,7 @@ export default function MemberProfile() {
     if (file) {
       setPreviewUrl(URL.createObjectURL(file));
     } else {
-      setPreviewUrl(resolveAssetUrl(member.profilePicture?.url));
+      setPreviewUrl(member.profilePicture?.url || "");
     }
   };
 
@@ -82,6 +109,7 @@ export default function MemberProfile() {
 
       const res = await memberAPI.updateProfile(payload, profilePicture);
       const updatedMember = res.data?.data;
+      setProfileMember(updatedMember);
 
       setUser({
         ...user,
@@ -102,6 +130,10 @@ export default function MemberProfile() {
       setLoading(false);
     }
   };
+
+  if (loadingProfile) {
+    return <div className="mx-auto max-w-5xl animate-pulse py-12 text-center text-gray-600 dark:text-gray-300" role="status">Loading profile...</div>;
+  }
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -130,7 +162,7 @@ export default function MemberProfile() {
           <div className="flex flex-col sm:flex-row gap-6 sm:items-center">
             <div className="w-28 h-28 rounded-lg bg-gray-100 dark:bg-dark-700 overflow-hidden flex items-center justify-center border border-gray-200 dark:border-dark-600">
               {previewUrl ? (
-                <img src={previewUrl} alt="Profile" className="w-full h-full object-cover" />
+                <PrivateImage src={previewUrl} alt="Profile photo" className="h-full w-full object-cover" />
               ) : (
                 <Camera className="text-gray-400" size={32} />
               )}
@@ -226,6 +258,7 @@ export default function MemberProfile() {
                   <option value="Tenor">Tenor</option>
                   <option value="Bass">Bass</option>
                   <option value="Instrumentalist">Instrumentalist</option>
+                  <option value="Not Sure">Not sure yet</option>
                 </select>
                 {errors.voicePart && <p className="text-red-500 text-sm mt-1">{errors.voicePart.message}</p>}
               </div>
@@ -305,6 +338,22 @@ export default function MemberProfile() {
                 className="w-full px-4 py-2 border border-gray-300 dark:border-dark-600 rounded-lg dark:bg-dark-700 dark:text-white"
               />
             </div>
+            <fieldset className="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-700">
+              <legend className="text-sm font-semibold text-gray-900 dark:text-white">Directory privacy</legend>
+              <label className="flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
+                <input type="checkbox" {...register("showInDirectory")} className="mt-1 rounded" />
+                <span>Show my name, choir role and voice part in the member directory.</span>
+              </label>
+              <label className="flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  {...register("showProfilePhotoInDirectory")}
+                  disabled={!showInDirectory}
+                  className="mt-1 rounded"
+                />
+                <span>Allow approved members to view my profile photo in the directory.</span>
+              </label>
+            </fieldset>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-gray-200 dark:border-dark-700 pt-6">

@@ -23,43 +23,40 @@ export default function About() {
 
   return (
     <div>
-      {/* About Section */}
       <section className="bg-blue-50 dark:bg-dark-800 py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-8">About Voice of Light Chorale</h1>
           <p className="text-lg text-gray-600 dark:text-gray-400 mb-6">
-            Voice of Light Chorale is a vibrant community of singers dedicated to advancing the art and joy of choral music. 
-            Our mission is to provide excellent choral music, foster spiritual growth, and build meaningful connections within our community.
+            Many voices, one light, one purpose. Voice of Light Chorale brings people together through Christian worship, harmony, and music.
           </p>
           <p className="text-lg text-gray-600 dark:text-gray-400">
-            With members spanning four voice parts (Soprano, Alto, Tenor, Bass), we perform a diverse repertoire ranging from classical masterworks to contemporary compositions.
+            The choir's purpose is to share the joy of worship and the beauty of belonging through choral music. New singers are welcome, including those still discovering their voice part.
           </p>
         </div>
       </section>
 
-      {/* Values */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-12 text-center">Our Values</h2>
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-12 text-center">What brings us together</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           <div className="text-center">
             <Target className="mx-auto mb-4 text-blue-600" size={40} />
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Excellence</h3>
+            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Worship</h3>
             <p className="text-gray-600 dark:text-gray-400">
-              We strive for musical excellence in every performance and rehearsal.
+              Music is a way to express faith and offer worship together.
             </p>
           </div>
           <div className="text-center">
             <Users className="mx-auto mb-4 text-blue-600" size={40} />
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Community</h3>
+            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Harmony</h3>
             <p className="text-gray-600 dark:text-gray-400">
-              We foster a welcoming environment for singers of all levels and backgrounds.
+              Different voices come together with a shared musical purpose.
             </p>
           </div>
           <div className="text-center">
             <Heart className="mx-auto mb-4 text-blue-600" size={40} />
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Passion</h3>
+            <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Belonging</h3>
             <p className="text-gray-600 dark:text-gray-400">
-              We are passionate about music and its power to inspire and uplift souls.
+              The choir is a family united through music, worship, and community.
             </p>
           </div>
         </div>

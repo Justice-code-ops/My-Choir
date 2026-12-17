@@ -3,7 +3,11 @@ import { env } from "../config/env.js";
 import { ApiError } from "../utils/ApiError.js";
 
 const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
-const allowedDocumentTypes = ["application/pdf"];
+const allowedDocumentTypes = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+];
 const allowedMediaTypes = ["audio/mpeg", "audio/wav", "video/mp4", "video/webm"];
 
 const fileFilter = (_req, file, callback) => {

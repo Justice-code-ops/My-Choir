@@ -57,6 +57,20 @@ const memberSchema = new mongoose.Schema(
       index: true
     },
     instrument: String,
+    applicationDetails: {
+      motivation: { type: String, maxlength: 1200 },
+      availability: { type: String, maxlength: 600 },
+      consentConfirmedAt: Date,
+      auditionRecording: {
+        url: String,
+        publicId: String,
+        provider: String,
+        accessType: String,
+        mimeType: String,
+        resourceType: String,
+        size: Number
+      }
+    },
     baptized: {
       type: Boolean,
       default: false
@@ -79,7 +93,18 @@ const memberSchema = new mongoose.Schema(
       provider: {
         type: String,
         default: "local"
-      }
+      },
+      accessType: String,
+      mimeType: String,
+      resourceType: String
+    },
+    showInDirectory: {
+      type: Boolean,
+      default: false
+    },
+    showProfilePhotoInDirectory: {
+      type: Boolean,
+      default: false
     },
     choirId: {
       type: String,
@@ -90,6 +115,8 @@ const memberSchema = new mongoose.Schema(
     idCard: {
       issuedAt: Date,
       expiresAt: Date,
+      verificationToken: { type: String, select: false },
+      revokedAt: Date,
       signatureLabel: {
         type: String,
         default: "Choir Secretary"
